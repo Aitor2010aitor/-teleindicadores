@@ -449,6 +449,11 @@ export function drawRenfeMdToCanvas(
   return { logicalWidth: width, logicalHeight: height };
 }
 
+// Calidad de exportación: se dibuja al doble de resolución y con más bitrate
+const EXPORT_MIN_HEIGHT = 1080; // y como mínimo Full HD de alto
+const EXPORT_MIN_WIDTH = 2560; // mínimo ~2K de ancho (superior a HD)
+const EXPORT_BITRATE = 24_000_000;
+
 export async function exportRenfeMdToPngBlob(
   config: RenfeMdConfig,
   elapsedSec = 0
@@ -473,8 +478,11 @@ export async function exportRenfeMdToMp4(options: {
 
   const canvas = document.createElement('canvas');
   const { logicalWidth, logicalHeight } = drawRenfeMdToCanvas(canvas, config, 0, 1);
+  const exportScale = Math.min(6, Math.max(2, Math.ceil(EXPORT_MIN_WIDTH / logicalWidth), Math.ceil(EXPORT_MIN_HEIGHT / logicalHeight)));
+  drawRenfeMdToCanvas(canvas, config, 0, exportScale);
 
   const codecCandidates: { webcodecs: string; muxerCodec: 'avc' | 'vp9' }[] = [
+    { webcodecs: 'avc1.640033', muxerCodec: 'avc' },
     { webcodecs: 'avc1.42001f', muxerCodec: 'avc' },
     { webcodecs: 'avc1.4d002a', muxerCodec: 'avc' },
     { webcodecs: 'avc1.640028', muxerCodec: 'avc' },
@@ -487,9 +495,9 @@ export async function exportRenfeMdToMp4(options: {
       try {
         const res = await VideoEncoder.isConfigSupported({
           codec: c.webcodecs,
-          width: logicalWidth,
-          height: logicalHeight,
-          bitrate: 3_000_000,
+          width: canvas.width,
+          height: canvas.height,
+          bitrate: EXPORT_BITRATE,
           framerate: fps,
         });
         if (res.supported) {
@@ -508,8 +516,8 @@ export async function exportRenfeMdToMp4(options: {
           target,
           video: {
             codec: chosenCodec.muxerCodec,
-            width: logicalWidth,
-            height: logicalHeight,
+            width: canvas.width,
+            height: canvas.height,
           },
           fastStart: 'in-memory',
         });
@@ -524,16 +532,16 @@ export async function exportRenfeMdToMp4(options: {
 
         encoder.configure({
           codec: chosenCodec.webcodecs,
-          width: logicalWidth,
-          height: logicalHeight,
-          bitrate: 3_000_000,
+          width: canvas.width,
+          height: canvas.height,
+          bitrate: EXPORT_BITRATE,
           framerate: fps,
         });
 
         const frameDurationUs = Math.round(1_000_000 / fps);
         for (let i = 0; i < totalFrames; i++) {
           if (encodeError) throw encodeError;
-          drawRenfeMdToCanvas(canvas, config, i / fps, 1);
+          drawRenfeMdToCanvas(canvas, config, i / fps, exportScale);
           const frame = new VideoFrame(canvas, {
             timestamp: i * frameDurationUs,
             duration: frameDurationUs,
@@ -582,7 +590,7 @@ export async function exportRenfeMdToMp4(options: {
   const chunks: BlobPart[] = [];
   const recorder = new MediaRecorder(stream, {
     mimeType: chosen.mime,
-    videoBitsPerSecond: 3_000_000,
+    videoBitsPerSecond: EXPORT_BITRATE,
   });
   recorder.ondataavailable = (e) => {
     if (e.data && e.data.size > 0) chunks.push(e.data);
@@ -598,7 +606,7 @@ export async function exportRenfeMdToMp4(options: {
   await new Promise<void>((resolve) => {
     const tick = (now: number) => {
       const elapsedMs = now - startMs;
-      drawRenfeMdToCanvas(canvas, config, elapsedMs / 1000, 1);
+      drawRenfeMdToCanvas(canvas, config, elapsedMs / 1000, exportScale);
       onProgress?.(Math.min(99, Math.round((elapsedMs / durationMs) * 100)));
       if (elapsedMs < durationMs) {
         requestAnimationFrame(tick);

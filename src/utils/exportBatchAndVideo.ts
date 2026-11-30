@@ -270,7 +270,13 @@ interface CodecCandidate {
   muxerCodec: 'avc' | 'vp9';
 }
 
+// Calidad de exportación: doble resolución y más bitrate
+const VIDEO_MIN_HEIGHT = 1080; // y como mínimo Full HD de alto
+const VIDEO_MIN_WIDTH = 2560; // mínimo ~2K de ancho (superior a HD)
+const VIDEO_BITRATE = 24_000_000;
+
 const CODEC_CANDIDATES: CodecCandidate[] = [
+  { webcodecs: 'avc1.640033', muxerCodec: 'avc' },
   { webcodecs: 'avc1.42001f', muxerCodec: 'avc' },
   { webcodecs: 'avc1.4d002a', muxerCodec: 'avc' },
   { webcodecs: 'avc1.640028', muxerCodec: 'avc' },
@@ -298,9 +304,9 @@ async function encodeFrameSequenceToVideo(params: {
       try {
         const support = await VideoEncoder.isConfigSupported({
           codec: candidate.webcodecs,
-          width: logicalWidth,
-          height: logicalHeight,
-          bitrate: 2_500_000,
+          width: canvas.width,
+          height: canvas.height,
+          bitrate: VIDEO_BITRATE,
           framerate: fps,
         });
         if (support.supported) {
@@ -319,8 +325,8 @@ async function encodeFrameSequenceToVideo(params: {
           target,
           video: {
             codec: selectedCandidate.muxerCodec,
-            width: logicalWidth,
-            height: logicalHeight,
+            width: canvas.width,
+            height: canvas.height,
           },
           fastStart: 'in-memory',
         });
@@ -337,9 +343,9 @@ async function encodeFrameSequenceToVideo(params: {
 
         encoder.configure({
           codec: selectedCandidate.webcodecs,
-          width: logicalWidth,
-          height: logicalHeight,
-          bitrate: 2_500_000,
+          width: canvas.width,
+          height: canvas.height,
+          bitrate: VIDEO_BITRATE,
           framerate: fps,
         });
 
@@ -405,7 +411,7 @@ async function encodeFrameSequenceToVideo(params: {
   const chunks: BlobPart[] = [];
   const recorder = new MediaRecorder(stream, {
     mimeType: chosen.mime,
-    videoBitsPerSecond: 2_500_000,
+    videoBitsPerSecond: VIDEO_BITRATE,
   });
 
   recorder.ondataavailable = (e) => {
@@ -537,17 +543,18 @@ export async function exportLayersToMp4(options: {
         elapsedSec: localT,
         blinkArrowsOff: blinkOff,
       });
-      cachedDims = drawMatrixToCanvas(
-        canvas,
-        {
+      {
+        const opts = {
           grid: matrix.grid,
           theme,
           pitch,
           withBottomLip,
           forceEvenDimensions: true,
-        },
-        1
-      );
+        };
+        const base = drawMatrixToCanvas(canvas, opts, 1);
+        const sc = Math.min(6, Math.max(2, Math.ceil(VIDEO_MIN_WIDTH / base.logicalWidth), Math.ceil(VIDEO_MIN_HEIGHT / base.logicalHeight)));
+        cachedDims = drawMatrixToCanvas(canvas, opts, sc);
+      }
       return cachedDims;
     },
   });
@@ -627,17 +634,18 @@ export async function exportSequenceToMp4(options: {
         elapsedSec: evalResult.localElapsedSec,
         blinkArrowsOff: evalResult.blinkOff,
       });
-      cachedDims = drawMatrixToCanvas(
-        canvas,
-        {
+      {
+        const opts = {
           grid: matrix.grid,
           theme,
           pitch,
           withBottomLip,
           forceEvenDimensions: true,
-        },
-        1
-      );
+        };
+        const base = drawMatrixToCanvas(canvas, opts, 1);
+        const sc = Math.min(6, Math.max(2, Math.ceil(VIDEO_MIN_WIDTH / base.logicalWidth), Math.ceil(VIDEO_MIN_HEIGHT / base.logicalHeight)));
+        cachedDims = drawMatrixToCanvas(canvas, opts, sc);
+      }
       return cachedDims;
     },
   });
