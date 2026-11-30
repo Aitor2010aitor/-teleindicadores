@@ -66,6 +66,7 @@ import {
   RenfeMdConfig,
   RenfeMediaDistanciaCanvas,
   RenfeScreenMode,
+  RenfeSlideId,
 } from './components/RenfeMediaDistanciaCanvas';
 import {
   AdifAltaVelocidadCanvas,
@@ -108,6 +109,7 @@ import {
   exportMetroMadridStationToPngBlob,
   getMadridStationCycleDurationSec,
   MadridLedColor,
+  MadridStationScreenId,
   MadridStationViewMode,
   MetroMadridStationCanvas,
   MetroMadridStationConfig,
@@ -236,6 +238,7 @@ interface MadridStationPreset {
 function createDefaultMadridStationConfig(): MetroMadridStationConfig {
   return {
     viewMode: 'cycle',
+    firstScreen: 'countdown',
     countdownTopLine: 'ANDEN SENTIDO',
     destinationLine: 'CUATRO CAMINOS',
     destinationColor: 'red',
@@ -248,6 +251,7 @@ function createDefaultMadridStationConfig(): MetroMadridStationConfig {
     animateArrivingNotice: true,
     noticeSpeedColsPerSec: 32,
     countdownDurationSec: 3.5,
+    arrivingDurationSec: 0,
   };
 }
 
@@ -4892,16 +4896,17 @@ export default function App() {
                             { val: 'next-stop', label: 'Próxima parada' },
                             { val: 'at-station', label: 'En estación' },
                             { val: 'speed', label: 'Velocidad' },
-                            { val: 'cycle', label: 'Rotar (parada + km/h)' },
+                            { val: 'cycle', label: 'Rotar (secuencia)' },
                             { val: 'custom', label: 'Texto libre' },
                           ] as { val: RenfeScreenMode; label: string }[]
                         ).map((opt) => (
                           <button
                             key={opt.val}
                             type="button"
-                            onClick={() =>
-                              handleUpdateRenfeConfig({ screenMode: opt.val })
-                            }
+                            onClick={() => {
+                              handleUpdateRenfeConfig({ screenMode: opt.val });
+                              setRenfeElapsedSec(0);
+                            }}
                             className={`min-h-[36px] cursor-pointer rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
                               renfeConfig.screenMode === opt.val
                                 ? 'bg-[#7E0063] text-white'
@@ -4913,6 +4918,115 @@ export default function App() {
                         ))}
                       </div>
                     </div>
+
+                    {renfeConfig.screenMode === 'cycle' && (
+                      <div className="rounded-md border border-neutral-200 bg-white p-3 space-y-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-semibold text-neutral-700">
+                            Orden de pantallas en ciclo
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const first = renfeConfig.cycleFirstScreen ?? 'next-stop';
+                              const second = renfeConfig.cycleSecondScreen ?? 'speed';
+                              const d1 = renfeConfig.cycleFirstDurationSec ?? 6;
+                              const d2 = renfeConfig.cycleSecondDurationSec ?? 4;
+                              handleUpdateRenfeConfig({
+                                cycleFirstScreen: second,
+                                cycleSecondScreen: first,
+                                cycleFirstDurationSec: d2,
+                                cycleSecondDurationSec: d1,
+                              });
+                              setRenfeElapsedSec(0);
+                            }}
+                            className="cursor-pointer rounded border border-neutral-200 bg-neutral-50 px-2 py-1 text-[11px] font-medium text-neutral-700 hover:bg-neutral-100 whitespace-nowrap shrink-0"
+                          >
+                            Invertir orden
+                          </button>
+                        </div>
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-[11px] font-mono-tabular font-semibold text-neutral-500 w-5">
+                              1ª
+                            </span>
+                            <select
+                              aria-label="Primera pantalla en ciclo Renfe"
+                              value={renfeConfig.cycleFirstScreen ?? 'next-stop'}
+                              onChange={(e) => {
+                                handleUpdateRenfeConfig({
+                                  cycleFirstScreen: e.target.value as RenfeSlideId,
+                                });
+                                setRenfeElapsedSec(0);
+                              }}
+                              className="flex-1 rounded border border-neutral-300 bg-white px-2 py-1.5 text-xs font-medium text-neutral-900 focus:border-[#7E0063] focus:outline-none"
+                            >
+                              <option value="next-stop">Próxima parada</option>
+                              <option value="at-station">En estación</option>
+                              <option value="speed">Velocidad</option>
+                              <option value="custom">Texto libre</option>
+                            </select>
+                            <input
+                              type="number"
+                              min={2}
+                              max={20}
+                              step={0.5}
+                              aria-label="Duración primera pantalla"
+                              value={renfeConfig.cycleFirstDurationSec ?? 6}
+                              onChange={(e) =>
+                                handleUpdateRenfeConfig({
+                                  cycleFirstDurationSec: Math.max(
+                                    2,
+                                    Number(e.target.value) || 6
+                                  ),
+                                })
+                              }
+                              className="w-12 rounded border border-neutral-300 bg-white px-1.5 py-1.5 text-xs font-mono-tabular text-neutral-900"
+                            />
+                            <span className="text-[11px] text-neutral-500">s</span>
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-[11px] font-mono-tabular font-semibold text-neutral-500 w-5">
+                              2ª
+                            </span>
+                            <select
+                              aria-label="Segunda pantalla en ciclo Renfe"
+                              value={renfeConfig.cycleSecondScreen ?? 'speed'}
+                              onChange={(e) => {
+                                handleUpdateRenfeConfig({
+                                  cycleSecondScreen: e.target.value as RenfeSlideId,
+                                });
+                                setRenfeElapsedSec(0);
+                              }}
+                              className="flex-1 rounded border border-neutral-300 bg-white px-2 py-1.5 text-xs font-medium text-neutral-900 focus:border-[#7E0063] focus:outline-none"
+                            >
+                              <option value="next-stop">Próxima parada</option>
+                              <option value="at-station">En estación</option>
+                              <option value="speed">Velocidad</option>
+                              <option value="custom">Texto libre</option>
+                            </select>
+                            <input
+                              type="number"
+                              min={2}
+                              max={20}
+                              step={0.5}
+                              aria-label="Duración segunda pantalla"
+                              value={renfeConfig.cycleSecondDurationSec ?? 4}
+                              onChange={(e) =>
+                                handleUpdateRenfeConfig({
+                                  cycleSecondDurationSec: Math.max(
+                                    2,
+                                    Number(e.target.value) || 4
+                                  ),
+                                })
+                              }
+                              className="w-12 rounded border border-neutral-300 bg-white px-1.5 py-1.5 text-xs font-mono-tabular text-neutral-900"
+                            />
+                            <span className="text-[11px] text-neutral-500">s</span>
+                          </div>
+                        </div>
+                      </div>
+                    )}
 
                     {renfeConfig.screenMode === 'custom' ? (
                       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -5040,6 +5154,50 @@ export default function App() {
                             </div>
                           </div>
                         )}
+                        {renfeConfig.screenMode === 'cycle' &&
+                          (renfeConfig.cycleFirstScreen === 'custom' ||
+                            renfeConfig.cycleSecondScreen === 'custom') && (
+                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 border-t border-neutral-200/80 pt-3">
+                              <div>
+                                <label
+                                  htmlFor="renfe-cycle-custom-1"
+                                  className="block text-[11px] font-medium text-neutral-500 mb-1"
+                                >
+                                  Texto libre · línea superior
+                                </label>
+                                <input
+                                  id="renfe-cycle-custom-1"
+                                  type="text"
+                                  value={renfeConfig.customLine1}
+                                  onChange={(e) =>
+                                    handleUpdateRenfeConfig({
+                                      customLine1: e.target.value,
+                                    })
+                                  }
+                                  className="w-full rounded-md border border-neutral-300 bg-white px-3 py-1.5 text-xs font-medium text-neutral-900 focus:border-[#7E0063] focus:outline-none"
+                                />
+                              </div>
+                              <div>
+                                <label
+                                  htmlFor="renfe-cycle-custom-2"
+                                  className="block text-[11px] font-medium text-neutral-500 mb-1"
+                                >
+                                  Texto libre · destacado
+                                </label>
+                                <input
+                                  id="renfe-cycle-custom-2"
+                                  type="text"
+                                  value={renfeConfig.customLine2}
+                                  onChange={(e) =>
+                                    handleUpdateRenfeConfig({
+                                      customLine2: e.target.value,
+                                    })
+                                  }
+                                  className="w-full rounded-md border border-neutral-300 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-900 focus:border-[#7E0063] focus:outline-none"
+                                />
+                              </div>
+                            </div>
+                          )}
                       </div>
                     )}
                   </div>
@@ -5363,65 +5521,147 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Modo de visualización */}
-              <div className="rounded-lg border border-neutral-200 bg-neutral-50/70 p-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <span className="block text-xs font-semibold uppercase tracking-wide text-neutral-500">
-                    Pantalla visible
-                  </span>
-                  <p className="text-xs text-neutral-600 mt-0.5">
-                    Muestra solo una pantalla fija o el ciclo automático de llegada.
-                  </p>
+              {/* Modo de visualización y orden de ciclo */}
+              <div className="rounded-lg border border-neutral-200 bg-neutral-50/70 p-4 space-y-3">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <span className="block text-xs font-semibold uppercase tracking-wide text-neutral-500">
+                      Pantalla visible
+                    </span>
+                    <p className="text-xs text-neutral-600 mt-0.5">
+                      Muestra una pantalla fija o alterna ambas en ciclo automático.
+                    </p>
+                  </div>
+
+                  <div className="inline-flex rounded-md border border-neutral-200 bg-white p-0.5">
+                    {(
+                      [
+                        { id: 'countdown', label: 'Cuenta atrás' },
+                        { id: 'arriving', label: 'Tren entrando' },
+                        { id: 'cycle', label: 'Ciclo (ambas)' },
+                      ] as { id: MadridStationViewMode; label: string }[]
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => {
+                          handleUpdateMadridStationConfig({ viewMode: opt.id });
+                          setMadridStationElapsedSec(0);
+                        }}
+                        className={`cursor-pointer rounded px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                          madridStationConfig.viewMode === opt.id
+                            ? 'bg-neutral-900 text-white'
+                            : 'text-neutral-600 hover:text-neutral-900'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
-                <div className="inline-flex rounded-md border border-neutral-200 bg-white p-0.5">
-                  {(
-                    [
-                      { id: 'countdown', label: 'Cuenta atrás' },
-                      { id: 'arriving', label: 'Tren entrando' },
-                      { id: 'cycle', label: 'Ciclo (ambas)' },
-                    ] as { id: MadridStationViewMode; label: string }[]
-                  ).map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => {
-                        handleUpdateMadridStationConfig({ viewMode: opt.id });
-                        setMadridStationElapsedSec(0);
-                      }}
-                      className={`cursor-pointer rounded px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
-                        madridStationConfig.viewMode === opt.id
-                          ? 'bg-neutral-900 text-white'
-                          : 'text-neutral-600 hover:text-neutral-900'
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
+                {madridStationConfig.viewMode === 'cycle' && (
+                  <div className="border-t border-neutral-200/80 pt-3 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <span className="block text-xs font-semibold text-neutral-800">
+                        ¿Qué pantalla va primero en el ciclo?
+                      </span>
+                      <p className="text-[11px] text-neutral-500">
+                        Elige si empieza por Cuenta atrás (Andén sentido) o por Tren entrando en la estación.
+                      </p>
+                    </div>
+                    <div className="inline-flex rounded-md border border-neutral-200 bg-white p-0.5">
+                      {(
+                        [
+                          {
+                            id: 'countdown',
+                            label: '1º Cuenta atrás → 2º Tren entrando',
+                          },
+                          {
+                            id: 'arriving',
+                            label: '1º Tren entrando → 2º Cuenta atrás',
+                          },
+                        ] as { id: MadridStationScreenId; label: string }[]
+                      ).map((opt) => {
+                        const activeFirst =
+                          (madridStationConfig.firstScreen ?? 'countdown') ===
+                          opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => {
+                              handleUpdateMadridStationConfig({
+                                firstScreen: opt.id,
+                              });
+                              setMadridStationElapsedSec(0);
+                            }}
+                            className={`cursor-pointer rounded px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                              activeFirst
+                                ? 'bg-[#E1251B] text-white'
+                                : 'text-neutral-600 hover:text-neutral-900'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Dos bloques editables: Cuenta atrás + Tren entrando */}
               <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-                {/* Bloque 1: Cuenta atrás */}
+                {/* Bloque Cuenta atrás */}
                 <div className="rounded-lg border border-neutral-200 bg-neutral-50/70 p-4 space-y-4">
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <h3 className="text-xs font-semibold uppercase tracking-wide text-neutral-500">
-                      1. Cuenta atrás (Andén sentido)
+                      {madridStationConfig.viewMode === 'cycle'
+                        ? (madridStationConfig.firstScreen ?? 'countdown') ===
+                          'countdown'
+                          ? '1º · Cuenta atrás (Andén sentido)'
+                          : '2º · Cuenta atrás (Andén sentido)'
+                        : 'Cuenta atrás (Andén sentido)'}
                     </h3>
-                    <label className="inline-flex items-center gap-2 text-xs font-medium text-neutral-700 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={madridStationConfig.blinkCountdownMinutes}
-                        onChange={(e) =>
-                          handleUpdateMadridStationConfig({
-                            blinkCountdownMinutes: e.target.checked,
-                          })
-                        }
-                        className="h-4 w-4 rounded accent-[#E1251B] cursor-pointer"
-                      />
-                      <span>Parpadear minutos</span>
-                    </label>
+                    <div className="flex items-center gap-3">
+                      {madridStationConfig.viewMode === 'cycle' && (
+                        <div className="flex items-center gap-1.5 text-xs text-neutral-600">
+                          <label htmlFor="mad-cd-sec">Duración:</label>
+                          <input
+                            id="mad-cd-sec"
+                            type="number"
+                            min={2}
+                            max={20}
+                            step={0.5}
+                            value={madridStationConfig.countdownDurationSec}
+                            onChange={(e) =>
+                              handleUpdateMadridStationConfig({
+                                countdownDurationSec: Math.max(
+                                  2,
+                                  Number(e.target.value) || 3.5
+                                ),
+                              })
+                            }
+                            className="w-14 rounded border border-neutral-300 bg-white px-2 py-1 text-xs font-mono-tabular text-neutral-900"
+                          />
+                          <span>s</span>
+                        </div>
+                      )}
+                      <label className="inline-flex items-center gap-1.5 text-xs font-medium text-neutral-700 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={madridStationConfig.blinkCountdownMinutes}
+                          onChange={(e) =>
+                            handleUpdateMadridStationConfig({
+                              blinkCountdownMinutes: e.target.checked,
+                            })
+                          }
+                          className="h-4 w-4 rounded accent-[#E1251B] cursor-pointer"
+                        />
+                        <span>Parpadear min</span>
+                      </label>
+                    </div>
                   </div>
 
                   <div>
@@ -5521,33 +5761,62 @@ export default function App() {
                   </div>
                 </div>
 
-                {/* Bloque 2: Tren entrando */}
+                {/* Bloque Tren entrando */}
                 <div className="rounded-lg border border-neutral-200 bg-neutral-50/70 p-4 space-y-4">
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <h3 className="text-xs font-semibold uppercase tracking-wide text-neutral-500">
-                      2. Tren entrando en la estación
+                      {madridStationConfig.viewMode === 'cycle'
+                        ? (madridStationConfig.firstScreen ?? 'countdown') ===
+                          'arriving'
+                          ? '1º · Tren entrando en la estación'
+                          : '2º · Tren entrando en la estación'
+                        : 'Tren entrando en la estación'}
                     </h3>
                     {madridStationConfig.viewMode === 'cycle' && (
                       <div className="flex items-center gap-1.5 text-xs text-neutral-600">
-                        <label htmlFor="mad-cd-sec">Espera:</label>
-                        <input
-                          id="mad-cd-sec"
-                          type="number"
-                          min={2}
-                          max={12}
-                          step={0.5}
-                          value={madridStationConfig.countdownDurationSec}
-                          onChange={(e) =>
+                        <span>Duración:</span>
+                        <button
+                          type="button"
+                          onClick={() =>
                             handleUpdateMadridStationConfig({
-                              countdownDurationSec: Math.max(
-                                2,
-                                Number(e.target.value) || 3.5
-                              ),
+                              arrivingDurationSec:
+                                (madridStationConfig.arrivingDurationSec ?? 0) >
+                                0
+                                  ? 0
+                                  : 6,
                             })
                           }
-                          className="w-14 rounded border border-neutral-300 bg-white px-2 py-1 text-xs font-mono-tabular text-neutral-900"
-                        />
-                        <span>s</span>
+                          className={`cursor-pointer rounded border px-2 py-0.5 text-[11px] font-medium transition-colors whitespace-nowrap ${
+                            (madridStationConfig.arrivingDurationSec ?? 0) <= 0
+                              ? 'border-neutral-900 bg-neutral-900 text-white'
+                              : 'border-neutral-300 bg-white text-neutral-700 hover:bg-neutral-100'
+                          }`}
+                        >
+                          Auto
+                        </button>
+                        {(madridStationConfig.arrivingDurationSec ?? 0) > 0 && (
+                          <>
+                            <input
+                              id="mad-arr-sec"
+                              type="number"
+                              min={2}
+                              max={25}
+                              step={0.5}
+                              aria-label="Duración tren entrando"
+                              value={madridStationConfig.arrivingDurationSec}
+                              onChange={(e) =>
+                                handleUpdateMadridStationConfig({
+                                  arrivingDurationSec: Math.max(
+                                    2,
+                                    Number(e.target.value) || 6
+                                  ),
+                                })
+                              }
+                              className="w-14 rounded border border-neutral-300 bg-white px-2 py-1 text-xs font-mono-tabular text-neutral-900"
+                            />
+                            <span>s</span>
+                          </>
+                        )}
                       </div>
                     )}
                   </div>

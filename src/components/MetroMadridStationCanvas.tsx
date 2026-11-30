@@ -4,10 +4,12 @@ import { rasterizeText } from '../utils/ledFont';
 import { ATOCHA_AMBER_GLYPHS } from '../utils/atochaDotFont';
 
 export type MadridStationViewMode = 'countdown' | 'arriving' | 'cycle';
+export type MadridStationScreenId = 'countdown' | 'arriving';
 export type MadridLedColor = 'red' | 'amber' | 'green';
 
 export interface MetroMadridStationConfig {
   viewMode: MadridStationViewMode;
+  firstScreen?: MadridStationScreenId;
   countdownTopLine: string;
   destinationLine: string;
   destinationColor: MadridLedColor;
@@ -20,6 +22,7 @@ export interface MetroMadridStationConfig {
   animateArrivingNotice: boolean;
   noticeSpeedColsPerSec: number;
   countdownDurationSec: number;
+  arrivingDurationSec?: number;
 }
 
 const GRID_COLS = 166;
@@ -81,6 +84,9 @@ function buildBoldDestinationBitmap(
 export function getMadridStationArrivingDurationSec(
   config: MetroMadridStationConfig
 ): number {
+  if (config.arrivingDurationSec && config.arrivingDurationSec > 0) {
+    return Math.max(2, config.arrivingDurationSec);
+  }
   const notice = config.arrivingBottomNotice.trim();
   if (!config.animateArrivingNotice || !notice) return 5;
   const bmp = rasterizeText(notice, false);
@@ -175,24 +181,37 @@ export function drawMetroMadridStationToCanvas(
   };
 
   // Determine whether we are showing Screen 1 (countdown) or Screen 2 (arriving)
+  const firstScreen: MadridStationScreenId = config.firstScreen ?? 'countdown';
   const cdDuration = Math.max(2, config.countdownDurationSec || 4);
+  const arrDuration = getMadridStationArrivingDurationSec(config);
   const totalCycle = getMadridStationCycleDurationSec(config);
   const cyclePos = totalCycle > 0 ? elapsedSec % totalCycle : 0;
 
-  let activeScreen: 'countdown' | 'arriving' = 'countdown';
+  let activeScreen: MadridStationScreenId = 'countdown';
   let arrivingLocalSec = elapsedSec;
+  let countdownLocalSec = elapsedSec;
 
   if (config.viewMode === 'arriving') {
     activeScreen = 'arriving';
     arrivingLocalSec = elapsedSec;
   } else if (config.viewMode === 'countdown') {
     activeScreen = 'countdown';
+    countdownLocalSec = elapsedSec;
+  } else if (firstScreen === 'arriving') {
+    if (cyclePos < arrDuration) {
+      activeScreen = 'arriving';
+      arrivingLocalSec = cyclePos;
+    } else {
+      activeScreen = 'countdown';
+      countdownLocalSec = cyclePos - arrDuration;
+    }
   } else {
     if (cyclePos >= cdDuration) {
       activeScreen = 'arriving';
       arrivingLocalSec = cyclePos - cdDuration;
     } else {
       activeScreen = 'countdown';
+      countdownLocalSec = cyclePos;
     }
   }
 
@@ -213,7 +232,7 @@ export function drawMetroMadridStationToCanvas(
 
     // Bottom green line: "PROXIMO TREN EN 05 min"
     const hideBottom =
-      config.blinkCountdownMinutes && Math.floor(elapsedSec * 2) % 2 === 1;
+      config.blinkCountdownMinutes && Math.floor(countdownLocalSec * 2) % 2 === 1;
     if (!hideBottom) {
       stampCentered5x7(config.countdownBottomLine, 35, 'green');
     }

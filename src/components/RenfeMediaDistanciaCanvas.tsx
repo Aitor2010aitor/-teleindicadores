@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { ArrayBufferTarget, Muxer } from 'mp4-muxer';
 
-export type RenfeScreenMode = 'next-stop' | 'at-station' | 'speed' | 'custom' | 'cycle';
+export type RenfeSlideId = 'next-stop' | 'at-station' | 'speed' | 'custom';
+export type RenfeScreenMode = RenfeSlideId | 'cycle';
 
 export interface RenfeMdConfig {
   temperatureText: string;
@@ -9,6 +10,10 @@ export interface RenfeMdConfig {
   useLiveClock: boolean;
   serviceLabel: string;
   screenMode: RenfeScreenMode;
+  cycleFirstScreen?: RenfeSlideId;
+  cycleSecondScreen?: RenfeSlideId;
+  cycleFirstDurationSec?: number;
+  cycleSecondDurationSec?: number;
   headerLine1: string;
   headerLine2: string;
   stationName: string;
@@ -230,7 +235,9 @@ export function getRenfeCycleDurationSec(config: RenfeMdConfig): number {
     config.animateTicker && config.tickerText.trim()
       ? getRenfeTickerTravelPx(config.tickerText) / speed
       : 0;
-  const baseSec = config.screenMode === 'cycle' ? 10 : 5;
+  const d1 = Math.max(2, config.cycleFirstDurationSec ?? 6);
+  const d2 = Math.max(2, config.cycleSecondDurationSec ?? 4);
+  const baseSec = config.screenMode === 'cycle' ? d1 + d2 : 5;
   return Math.max(baseSec, tickerSec);
 }
 
@@ -282,20 +289,25 @@ export function drawRenfeMdToCanvas(
   drawLeftTempClockBadge(ctx, config.temperatureText, clockDisplay);
 
   // 4. Center-right Main Announcement Block
-  let activeSlide: 'next-stop' | 'at-station' | 'speed' | 'custom' =
+  let activeSlide: RenfeSlideId =
     config.screenMode === 'cycle' ? 'next-stop' : config.screenMode;
   let slideAlpha = 1;
 
   if (config.screenMode === 'cycle') {
-    const t = elapsedSec % 10;
-    if (t < 6) {
-      activeSlide = 'next-stop';
-      if (t > 5.7) slideAlpha = Math.max(0, (6 - t) / 0.3);
+    const firstSlide: RenfeSlideId = config.cycleFirstScreen ?? 'next-stop';
+    const secondSlide: RenfeSlideId = config.cycleSecondScreen ?? 'speed';
+    const d1 = Math.max(2, config.cycleFirstDurationSec ?? 6);
+    const d2 = Math.max(2, config.cycleSecondDurationSec ?? 4);
+    const cycleLen = d1 + d2;
+    const t = elapsedSec % cycleLen;
+    if (t < d1) {
+      activeSlide = firstSlide;
+      if (t > d1 - 0.3) slideAlpha = Math.max(0, (d1 - t) / 0.3);
       else if (t < 0.25) slideAlpha = Math.min(1, t / 0.25);
     } else {
-      activeSlide = 'speed';
-      if (t > 9.7) slideAlpha = Math.max(0, (10 - t) / 0.3);
-      else if (t < 6.25) slideAlpha = Math.min(1, (t - 6) / 0.25);
+      activeSlide = secondSlide;
+      if (t > cycleLen - 0.3) slideAlpha = Math.max(0, (cycleLen - t) / 0.3);
+      else if (t < d1 + 0.25) slideAlpha = Math.min(1, (t - d1) / 0.25);
     }
   }
 
