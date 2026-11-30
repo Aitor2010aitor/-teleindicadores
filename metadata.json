@@ -1,0 +1,6 @@
+{
+  "name": "MetroLED — Generador de Indicadores de Metro",
+  "description": "Crea indicadores LED de matriz de puntos estilo metro con texto personalizado y flechas de dirección configurables.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
