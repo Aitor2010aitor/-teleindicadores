@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Tutorial from './tutorial/Tutorial';
 import {
   GraduationCap,
+  Moon,
+  Sun,
   ArrowDown,
   ArrowLeft,
   ArrowRight,
@@ -1518,6 +1520,20 @@ export default function App() {
 
   // Tutorial guiado: guarda lo que el usuario tenía abierto para dejarlo igual al salir
   const [tutorialSignal, setTutorialSignal] = useState(0);
+  const [temaOscuro, setTemaOscuro] = useState<boolean>(() => {
+    try {
+      const g = localStorage.getItem('metroled.tema');
+      if (g === 'oscuro') return true;
+      if (g === 'claro') return false;
+    } catch { /* sin almacenamiento */ }
+    return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false;
+  });
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', temaOscuro);
+    try {
+      localStorage.setItem('metroled.tema', temaOscuro ? 'oscuro' : 'claro');
+    } catch { /* sin almacenamiento */ }
+  }, [temaOscuro]);
   type TutorialSnapshot = {
     system: BoardSystem;
     adifStyle: AdifStyle;
@@ -3107,6 +3123,17 @@ export default function App() {
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
+              data-tour="tema"
+              onClick={() => setTemaOscuro((v) => !v)}
+              aria-label={temaOscuro ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+              aria-pressed={temaOscuro}
+              title={temaOscuro ? 'Modo claro' : 'Modo oscuro'}
+              className="inline-flex min-h-[40px] min-w-[40px] cursor-pointer items-center justify-center rounded-lg px-2.5 py-2 text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600"
+            >
+              {temaOscuro ? <Sun className="h-4 w-4" aria-hidden="true" /> : <Moon className="h-4 w-4" aria-hidden="true" />}
+            </button>
+            <button
+              type="button"
               data-tour="tutorial"
               onClick={() => setTutorialSignal((n) => n + 1)}
               className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600"
@@ -3353,7 +3380,7 @@ export default function App() {
           aria-label="Vista previa del indicador"
           className={`rounded-xl border transition-colors ${
             darkStage
-              ? 'border-neutral-800 bg-neutral-950 p-5 sm:p-8'
+              ? 'tema-fijo border-neutral-800 bg-neutral-950 p-5 sm:p-8'
               : 'border-neutral-200 bg-white p-5 sm:p-8'
           }`}
         >

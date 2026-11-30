@@ -557,7 +557,7 @@ export default function Tutorial({ startSignal, onStart, onAction, onEnd }: Tuto
       : 'Sin voz';
 
   return createPortal(
-    <>
+    <div className="tema-fijo">
       {/* ---------- Pregunta inicial ---------- */}
       <AnimatePresence>
         {phase === 'pregunta' && (
@@ -768,7 +768,7 @@ export default function Tutorial({ startSignal, onStart, onAction, onEnd }: Tuto
           </div>
         </div>
       )}
-    </>,
+    </div>,
     document.body
   );
 }
