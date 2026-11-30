@@ -57,7 +57,7 @@ export function Inicio({
 
       <main className="mx-auto flex w-full max-w-[1000px] flex-1 flex-col justify-center px-4 pb-16 sm:px-6">
         <h1 className="text-center text-3xl font-bold tracking-tight sm:text-4xl">
-          ¿Qué indicador quieres hacer?
+          ¿Qué teleindicador quieres hacer?
         </h1>
         <p className="mt-2 text-center text-neutral-600">Elige una opción para empezar.</p>
 
