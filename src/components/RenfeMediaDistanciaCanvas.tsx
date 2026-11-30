@@ -90,14 +90,15 @@ function drawLeftTempClockBadge(
   tempText: string,
   clockText: string
 ) {
-  // Organic rounded Renfe purple badge on left side (x=4..168, y=154..262)
+  // Organic closed rounded Renfe purple pill with clean white margin on left
   ctx.save();
   ctx.fillStyle = RENFE_PURPLE;
   ctx.beginPath();
-  ctx.moveTo(4, 174);
-  ctx.bezierCurveTo(20, 154, 118, 152, 152, 168);
-  ctx.bezierCurveTo(174, 180, 172, 236, 150, 252);
-  ctx.bezierCurveTo(118, 266, 26, 264, 4, 238);
+  ctx.moveTo(14, 208);
+  ctx.bezierCurveTo(14, 172, 34, 158, 94, 158);
+  ctx.bezierCurveTo(154, 158, 174, 174, 174, 210);
+  ctx.bezierCurveTo(174, 246, 154, 260, 94, 260);
+  ctx.bezierCurveTo(34, 260, 14, 244, 14, 208);
   ctx.closePath();
   ctx.fill();
 
@@ -108,11 +109,11 @@ function drawLeftTempClockBadge(
   // Temperature line
   const temp = tempText.trim() || '+21°C';
   ctx.font = '700 32px "Plus Jakarta Sans", Arial, sans-serif';
-  ctx.fillText(temp, 86, 191, 146);
+  ctx.fillText(temp, 94, 191, 140);
 
   // Clock line
   ctx.font = '700 32px "Plus Jakarta Sans", Arial, sans-serif';
-  ctx.fillText(clockText, 86, 230, 146);
+  ctx.fillText(clockText, 94, 230, 140);
   ctx.restore();
 }
 
@@ -258,7 +259,7 @@ export function drawRenfeMdToCanvas(
   ctx.fillRect(0, 0, width, height);
 
   // 2. Top-left Renfe wordmark + Media Distancia subtitle + top swoop
-  drawRenfeWordmark(ctx, 6, 90);
+  drawRenfeWordmark(ctx, 16, 90);
 
   const service = config.serviceLabel.trim() || 'Media Distancia';
   ctx.save();
@@ -266,7 +267,7 @@ export function drawRenfeMdToCanvas(
   ctx.font = 'italic 500 32px "Plus Jakarta Sans", Arial, sans-serif';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
-  ctx.fillText(service, 114, 134, 340);
+  ctx.fillText(service, 124, 134, 340);
   ctx.restore();
 
   drawTopAccentFin(ctx);
