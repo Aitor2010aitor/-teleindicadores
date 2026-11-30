@@ -16,3 +16,9 @@ npm run dev    # http://localhost:3000
 Creado por **Aitor**, creador de esta web.
 
 - TikTok: [@aitor2010aitor](https://www.tiktok.com/@aitor2010aitor)
+
+Desarrollado con la ayuda de **Claude** (Anthropic), que programó el tutorial guiado, los ejemplos en vivo y la publicación en GitHub Pages.
+
+## Web publicada
+
+https://aitor2010aitor.github.io/teledicadores-/
