@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Tutorial from './tutorial/Tutorial';
 import {
   GraduationCap,
+  Clapperboard,
+  Github,
   Moon,
   Sun,
   ArrowDown,
@@ -27,6 +29,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { Creditos, URL_GITHUB, URL_REPO } from './components/Creditos';
 import {
   ArrowDirection,
   ArrowPlacement,
@@ -1520,6 +1523,7 @@ export default function App() {
 
   // Tutorial guiado: guarda lo que el usuario tenía abierto para dejarlo igual al salir
   const [tutorialSignal, setTutorialSignal] = useState(0);
+  const [verCreditos, setVerCreditos] = useState(false);
   const [temaOscuro, setTemaOscuro] = useState<boolean>(() => {
     try {
       const g = localStorage.getItem('metroled.tema');
@@ -7476,7 +7480,20 @@ export default function App() {
             <span className="font-semibold text-neutral-900">MetroLED</span> · Creado por{' '}
             <span className="font-semibold text-neutral-900">Aitor</span>
           </p>
-          <a
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <button type="button" onClick={() => setVerCreditos(true)} className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-neutral-200 px-3.5 py-1.5 font-medium text-neutral-800 transition-colors hover:border-neutral-900 hover:bg-neutral-900 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600">
+              <Clapperboard className="h-4 w-4" aria-hidden="true" />
+              Créditos
+            </button>
+            <a href={URL_REPO} target="_blank" rel="noopener noreferrer" className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-neutral-200 px-3.5 py-1.5 font-medium text-neutral-800 transition-colors hover:border-neutral-900 hover:bg-neutral-900 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600">
+              <Github className="h-4 w-4" aria-hidden="true" />
+              Repositorio
+            </a>
+            <a href={URL_GITHUB} target="_blank" rel="noopener noreferrer" className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-neutral-200 px-3.5 py-1.5 font-medium text-neutral-800 transition-colors hover:border-neutral-900 hover:bg-neutral-900 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600">
+              <Github className="h-4 w-4" aria-hidden="true" />
+              Mi GitHub
+            </a>
+            <a
             href="https://www.tiktok.com/@aitor2010aitor"
             target="_blank"
             rel="noopener noreferrer"
@@ -7484,9 +7501,12 @@ export default function App() {
           >
             <Music2 className="h-4 w-4" aria-hidden="true" />
             Sígueme en TikTok · @aitor2010aitor
-          </a>
+            </a>
+          </div>
         </div>
       </footer>
+
+      {verCreditos && <Creditos onClose={() => setVerCreditos(false)} />}
 
       {/* Real MP4 Video Preview Modal */}
       {previewVideo && (

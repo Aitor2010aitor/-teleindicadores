@@ -83,3 +83,18 @@ html.dark .tema-fijo {
   --color-neutral-950: #0a0a0a;
   color-scheme: light;
 }
+
+/* Créditos que suben como en los créditos de una película */
+@keyframes creditos-roll {
+  from { transform: translateY(0); }
+  to { transform: translateY(-100%); }
+}
+
+.creditos-roll {
+  animation: creditos-roll 12s linear forwards;
+  padding-top: 2rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .creditos-roll { animation: none; position: static; padding-top: 4rem; overflow-y: auto; }
+}
