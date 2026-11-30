@@ -78,8 +78,15 @@ import {
   OPERATOR_LABELS,
   TrainOperator,
 } from './components/AdifAltaVelocidadCanvas';
+import {
+  AtochaCercaniasCanvas,
+  AtochaCercaniasConfig,
+  exportAtochaCercaniasToMp4,
+  exportAtochaCercaniasToPngBlob,
+  getAtochaCycleDurationSec,
+} from './components/AtochaCercaniasCanvas';
 
-type BoardSystem = 'adif' | 'renfe' | 'madrid' | 'led';
+type BoardSystem = 'atocha' | 'adif' | 'renfe' | 'madrid' | 'led';
 type WorkspaceMode = 'simple' | 'video' | 'batch';
 type WidthPreset = 'auto' | '97' | '72' | '128';
 type BatchArrowOverride = 'inherit' | 'both' | 'none';
@@ -602,6 +609,80 @@ const ADIF_PRESETS: AdifPreset[] = [
   },
 ];
 
+interface AtochaPreset {
+  id: string;
+  label: string;
+  config: Partial<AtochaCercaniasConfig>;
+}
+
+function createDefaultAtochaConfig(): AtochaCercaniasConfig {
+  return {
+    showLogo: true,
+    trackLabel: 'Vía',
+    trackNumber: '8',
+    rightHeaderLine1: 'Próximo',
+    rightHeaderLine2: 'tren',
+    destinationText: 'MÓST.-EL SOTO',
+    minutesText: '2',
+    blinkMinutes: false,
+    line1Text: 'PROXIMO TREN:',
+    line2Text:
+      'EMBAJADORES, LAGUNA, ALUCHE, MJF. PP, LAS ÁGUILAS, CUATRO VIENTOS, MÓSTOLES-EL SOTO',
+    animateLine2: true,
+    line2SpeedColsPerSec: 26,
+  };
+}
+
+const ATOCHA_PRESETS: AtochaPreset[] = [
+  {
+    id: 'atocha-via-8',
+    label: 'Atocha Vía 8 · C-5 (foto)',
+    config: createDefaultAtochaConfig(),
+  },
+  {
+    id: 'atocha-via-2',
+    label: 'Atocha Vía 2 · C-4',
+    config: {
+      trackLabel: 'Vía',
+      trackNumber: '2',
+      destinationText: 'ALCOBENDAS-S.S.',
+      minutesText: '4',
+      blinkMinutes: false,
+      line1Text: 'PROXIMO TREN:',
+      line2Text:
+        'SOL, NUEVOS MINISTERIOS, CHAMARTÍN, FUENCARRAL, CANTOBLANCO UNIVERSIDAD, ALCOBENDAS',
+    },
+  },
+  {
+    id: 'atocha-via-5',
+    label: 'Atocha Vía 5 · C-2',
+    config: {
+      trackLabel: 'Vía',
+      trackNumber: '5',
+      destinationText: 'GUADALAJARA',
+      minutesText: '1',
+      blinkMinutes: false,
+      line1Text: 'PROXIMO TREN:',
+      line2Text:
+        'RECOLETOS, NUEVOS MINISTERIOS, CHAMARTÍN, COSLADA, TORREJÓN DE ARDOZ, ALCALÁ, GUADALAJARA',
+    },
+  },
+  {
+    id: 'atocha-via-7',
+    label: 'Atocha Vía 7 · C-3',
+    config: {
+      trackLabel: 'Vía',
+      trackNumber: '7',
+      destinationText: 'ARANJUEZ',
+      minutesText: 'INM',
+      blinkMinutes: true,
+      line1Text: 'PROXIMO TREN:',
+      line2Text:
+        'VILLAVERDE BAJO, EL CASAR, GETAFE INDUSTRIAL, PINTO, VALDEMORO, CIEMPOZUELOS, ARANJUEZ',
+    },
+  },
+];
+
 const DIRECTION_OPTIONS: {
   value: ArrowDirection;
   label: string;
@@ -942,8 +1023,16 @@ function ItemRowEditor({
 }
 
 export default function App() {
-  const [system, setSystem] = useState<BoardSystem>('adif');
+  const [system, setSystem] = useState<BoardSystem>('atocha');
   const [mode, setMode] = useState<WorkspaceMode>('simple');
+
+  // Atocha Cercanías platform indicator state
+  const [atochaConfig, setAtochaConfig] = useState<AtochaCercaniasConfig>(
+    createDefaultAtochaConfig
+  );
+  const [atochaElapsedSec, setAtochaElapsedSec] = useState(0);
+  const [atochaPlaying, setAtochaPlaying] = useState(true);
+  const [atochaWithFrame, setAtochaWithFrame] = useState(true);
 
   // Adif / Renfe Alta Velocidad departure board state
   const [adifConfig, setAdifConfig] = useState<AdifBoardConfig>(
@@ -1091,6 +1180,30 @@ export default function App() {
       totalCols: videoCols,
     });
   }, [scenes, uppercase, videoCols]);
+
+  const atochaCycleDurationSec = useMemo(
+    () => getAtochaCycleDurationSec(atochaConfig),
+    [atochaConfig]
+  );
+
+  const atochaIsDynamic =
+    atochaConfig.blinkMinutes ||
+    (atochaConfig.animateLine2 && atochaConfig.line2Text.trim().length > 0);
+
+  // Live playback timer for Atocha Cercanías mode
+  useEffect(() => {
+    if (system !== 'atocha' || !atochaPlaying || !atochaIsDynamic) {
+      return;
+    }
+    let lastNow = performance.now();
+    const timer = window.setInterval(() => {
+      const now = performance.now();
+      const dt = (now - lastNow) / 1000;
+      lastNow = now;
+      setAtochaElapsedSec((prev) => (prev + dt) % Math.max(1, atochaCycleDurationSec));
+    }, 33);
+    return () => window.clearInterval(timer);
+  }, [system, atochaPlaying, atochaIsDynamic, atochaCycleDurationSec]);
 
   const adifCycleDurationSec = useMemo(
     () => getAdifCycleDurationSec(adifConfig),
@@ -1425,6 +1538,16 @@ export default function App() {
 
   const handleDownloadPng = async () => {
     setActionError(null);
+    if (system === 'atocha') {
+      const blob = await exportAtochaCercaniasToPngBlob(
+        atochaConfig,
+        atochaElapsedSec
+      );
+      if (!blob) return;
+      const slug = makeSlug(atochaConfig.destinationText || 'atocha');
+      triggerDownload(blob, `atocha-cercanias-${slug}.png`);
+      return;
+    }
     if (system === 'adif') {
       const blob = await exportAdifBoardToPngBlob(adifConfig, adifElapsedSec);
       if (!blob) return;
@@ -1461,7 +1584,9 @@ export default function App() {
     setActionError(null);
     try {
       const blob =
-        system === 'adif'
+        system === 'atocha'
+          ? await exportAtochaCercaniasToPngBlob(atochaConfig, atochaElapsedSec)
+          : system === 'adif'
           ? await exportAdifBoardToPngBlob(adifConfig, adifElapsedSec)
           : system === 'renfe'
           ? await exportRenfeMdToPngBlob(renfeConfig, renfeElapsedSec)
@@ -1481,6 +1606,24 @@ export default function App() {
   };
 
   const generateCurrentVideo = async (): Promise<PreviewVideoState> => {
+    if (system === 'atocha') {
+      const result = await exportAtochaCercaniasToMp4({
+        config: atochaConfig,
+        loops: videoLoops,
+        fps: 30,
+        onProgress: (pct) => setMp4Progress(pct),
+      });
+      const url = URL.createObjectURL(result.blob);
+      const slug = makeSlug(atochaConfig.destinationText || 'atocha');
+      return {
+        url,
+        blob: result.blob,
+        filename: `atocha-cercanias-${slug}.${result.extension}`,
+        extension: result.extension,
+        durationSec: result.durationSec,
+      };
+    }
+
     if (system === 'adif') {
       const result = await exportAdifBoardToMp4({
         config: adifConfig,
@@ -1932,7 +2075,19 @@ export default function App() {
     }));
   };
 
+  const handleUpdateAtochaConfig = (patch: Partial<AtochaCercaniasConfig>) => {
+    setAtochaConfig((prev) => ({ ...prev, ...patch }));
+  };
+
   const handleReset = () => {
+    if (system === 'atocha') {
+      setAtochaConfig(createDefaultAtochaConfig());
+      setAtochaElapsedSec(0);
+      setAtochaPlaying(true);
+      setAtochaWithFrame(true);
+      setActionError(null);
+      return;
+    }
     if (system === 'adif') {
       setAdifConfig(createDefaultAdifConfig());
       setAdifElapsedSec(0);
@@ -1975,6 +2130,7 @@ export default function App() {
   };
 
   const showTimelineScrubber =
+    (system === 'atocha' && atochaIsDynamic) ||
     (system === 'adif' && adifIsDynamic) ||
     (system === 'renfe' && renfeIsDynamic) ||
     (system === 'madrid' && (madridConfig.animateTicker || madridConfig.animateArrow)) ||
@@ -1998,6 +2154,17 @@ export default function App() {
             aria-label="Tipo de indicador"
             className="flex items-center gap-5 sm:gap-7 text-sm font-medium overflow-x-auto"
           >
+            <button
+              type="button"
+              onClick={() => setSystem('atocha')}
+              className={`cursor-pointer py-1 transition-colors whitespace-nowrap shrink-0 underline-offset-8 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 ${
+                system === 'atocha'
+                  ? 'text-neutral-950 font-semibold underline decoration-2 decoration-[#E21A22]'
+                  : 'text-neutral-500 hover:text-neutral-900'
+              }`}
+            >
+              Cercanías
+            </button>
             <button
               type="button"
               onClick={() => setSystem('adif')}
@@ -2045,16 +2212,7 @@ export default function App() {
           </nav>
 
           <div className="flex items-center gap-3 shrink-0">
-            {system === 'adif' || system === 'renfe' ? (
-              <button
-                type="button"
-                onClick={handleDownloadPng}
-                className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-neutral-800 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600"
-              >
-                <Download className="h-4 w-4" aria-hidden="true" />
-                <span>Descargar PNG</span>
-              </button>
-            ) : system === 'madrid' ? (
+            {system === 'atocha' || system === 'madrid' ? (
               <button
                 type="button"
                 onClick={handleDownloadMp4}
@@ -2065,6 +2223,15 @@ export default function App() {
                 <span>
                   {mp4Progress !== null ? `MP4 ${mp4Progress}%` : 'Descargar MP4'}
                 </span>
+              </button>
+            ) : system === 'adif' || system === 'renfe' ? (
+              <button
+                type="button"
+                onClick={handleDownloadPng}
+                className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-neutral-800 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600"
+              >
+                <Download className="h-4 w-4" aria-hidden="true" />
+                <span>Descargar PNG</span>
               </button>
             ) : mode === 'batch' ? (
               <button
@@ -2111,7 +2278,9 @@ export default function App() {
         <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-neutral-900 sm:text-3xl text-balance">
-              {system === 'adif'
+              {system === 'atocha'
+                ? 'Indicador de Estación de Atocha · Cercanías'
+                : system === 'adif'
                 ? 'Indicador de Alta Velocidad Renfe · Adif'
                 : system === 'renfe'
                 ? 'Teleindicador Renfe Media Distancia'
@@ -2120,7 +2289,9 @@ export default function App() {
                 : 'Indicador LED de metro'}
             </h1>
             <p className="mt-1 text-sm text-neutral-600 sm:text-base">
-              {system === 'adif'
+              {system === 'atocha'
+                ? 'Edita la vía, el destino y los minutos en LED verde, y el aviso inferior desplazable en LED ámbar.'
+                : system === 'adif'
                 ? 'Edita las salidas o llegadas, los horarios, destinos, operadores (AVE, Avant, Euromed, Alvia, iryo, OUIGO), vías y observaciones.'
                 : system === 'renfe'
                 ? 'Edita la próxima parada, el destino, el número de coche, la temperatura y la hora.'
@@ -2200,7 +2371,14 @@ export default function App() {
           }`}
         >
           <div className="mx-auto w-full">
-            {system === 'adif' ? (
+            {system === 'atocha' ? (
+              <AtochaCercaniasCanvas
+                config={atochaConfig}
+                elapsedSec={atochaElapsedSec}
+                withFrame={atochaWithFrame}
+                className="w-full max-w-[820px] mx-auto"
+              />
+            ) : system === 'adif' ? (
               <AdifAltaVelocidadCanvas
                 config={adifConfig}
                 elapsedSec={adifElapsedSec}
@@ -2245,7 +2423,9 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() =>
-                        system === 'adif'
+                        system === 'atocha'
+                          ? setAtochaPlaying((prev) => !prev)
+                          : system === 'adif'
                           ? setAdifPlaying((prev) => !prev)
                           : system === 'renfe'
                           ? setRenfePlaying((prev) => !prev)
@@ -2261,7 +2441,9 @@ export default function App() {
                           : 'border-neutral-200 bg-neutral-50 text-neutral-800 hover:bg-neutral-100'
                       }`}
                     >
-                      {(system === 'adif'
+                      {(system === 'atocha'
+                        ? atochaPlaying
+                        : system === 'adif'
                         ? adifPlaying
                         : system === 'renfe'
                         ? renfePlaying
@@ -2285,7 +2467,9 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() =>
-                        system === 'adif'
+                        system === 'atocha'
+                          ? setAtochaElapsedSec(0)
+                          : system === 'adif'
                           ? setAdifElapsedSec(0)
                           : system === 'renfe'
                           ? setRenfeElapsedSec(0)
@@ -2322,7 +2506,9 @@ export default function App() {
                       darkStage ? 'text-neutral-400' : 'text-neutral-500'
                     }`}
                   >
-                    {system === 'adif'
+                    {system === 'atocha'
+                      ? `${atochaElapsedSec.toFixed(1)}s / ${atochaCycleDurationSec.toFixed(1)}s`
+                      : system === 'adif'
                       ? `${adifElapsedSec.toFixed(1)}s / ${adifCycleDurationSec.toFixed(1)}s`
                       : system === 'renfe'
                       ? `${renfeElapsedSec.toFixed(1)}s / ${renfeCycleDurationSec.toFixed(1)}s`
@@ -2393,7 +2579,9 @@ export default function App() {
                   aria-label="Posición del vídeo"
                   min={0}
                   max={
-                    system === 'adif'
+                    system === 'atocha'
+                      ? Math.max(0.1, atochaCycleDurationSec)
+                      : system === 'adif'
                       ? Math.max(0.1, adifCycleDurationSec)
                       : system === 'renfe'
                       ? Math.max(0.1, renfeCycleDurationSec)
@@ -2405,7 +2593,9 @@ export default function App() {
                   }
                   step={0.05}
                   value={
-                    system === 'adif'
+                    system === 'atocha'
+                      ? atochaElapsedSec
+                      : system === 'adif'
                       ? adifElapsedSec
                       : system === 'renfe'
                       ? renfeElapsedSec
@@ -2417,7 +2607,10 @@ export default function App() {
                   }
                   onChange={(e) => {
                     const val = Number(e.target.value);
-                    if (system === 'adif') {
+                    if (system === 'atocha') {
+                      setAtochaPlaying(false);
+                      setAtochaElapsedSec(val);
+                    } else if (system === 'adif') {
                       setAdifPlaying(false);
                       setAdifElapsedSec(val);
                     } else if (system === 'renfe') {
@@ -2451,7 +2644,17 @@ export default function App() {
                 darkStage ? 'text-neutral-400' : 'text-neutral-600'
               }`}
             >
-              {system === 'adif' ? (
+              {system === 'atocha' ? (
+                <>
+                  <span>Cercanías Madrid · Atocha</span>
+                  <span aria-hidden="true">·</span>
+                  <span className="font-mono-tabular">960 × 480 px</span>
+                  <span aria-hidden="true">·</span>
+                  <span>
+                    {atochaConfig.trackLabel || 'Vía'} {atochaConfig.trackNumber || '8'}
+                  </span>
+                </>
+              ) : system === 'adif' ? (
                 <>
                   <span>Alta Velocidad Adif</span>
                   <span aria-hidden="true">·</span>
@@ -2498,7 +2701,9 @@ export default function App() {
               <button
                 type="button"
                 onClick={() =>
-                  system === 'adif'
+                  system === 'atocha'
+                    ? setAtochaWithFrame((prev) => !prev)
+                    : system === 'adif'
                     ? setAdifWithFrame((prev) => !prev)
                     : system === 'renfe'
                     ? setRenfeWithFrame((prev) => !prev)
@@ -2509,7 +2714,9 @@ export default function App() {
                 className={`inline-flex min-h-[40px] cursor-pointer items-center rounded-lg border px-3.5 py-2 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
                   darkStage
                     ? 'border-neutral-700 bg-neutral-900 text-neutral-200 hover:bg-neutral-800'
-                    : (system === 'adif'
+                    : (system === 'atocha'
+                        ? atochaWithFrame
+                        : system === 'adif'
                         ? adifWithFrame
                         : system === 'renfe'
                         ? renfeWithFrame
@@ -2520,7 +2727,9 @@ export default function App() {
                     : 'border-neutral-200 bg-neutral-50 text-neutral-700 hover:bg-neutral-100'
                 }`}
               >
-                {(system === 'adif'
+                {(system === 'atocha'
+                  ? atochaWithFrame
+                  : system === 'adif'
                   ? adifWithFrame
                   : system === 'renfe'
                   ? renfeWithFrame
@@ -2639,6 +2848,314 @@ export default function App() {
           aria-label="Configuración"
           className="mt-6 rounded-xl border border-neutral-200 bg-white p-5 sm:p-7 space-y-6"
         >
+          {/* ATOCHA CERCANÍAS WORKSPACE */}
+          {system === 'atocha' && (
+            <div className="space-y-6">
+              {/* Quick Presets */}
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-neutral-200 pb-4">
+                <div>
+                  <h2 className="text-base font-semibold text-neutral-900">
+                    Teleindicador de andén · Cercanías Atocha
+                  </h2>
+                  <p className="text-xs text-neutral-500 mt-0.5">
+                    Personaliza la vía, el destino, el tiempo de espera y las paradas del aviso inferior.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-neutral-600">
+                  <span className="text-neutral-400">Ejemplos:</span>
+                  {ATOCHA_PRESETS.map((preset) => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => {
+                        handleUpdateAtochaConfig(preset.config);
+                        setAtochaElapsedSec(0);
+                      }}
+                      className="cursor-pointer py-1 font-medium text-neutral-700 transition-colors hover:text-[#E21A22] hover:underline underline-offset-4 whitespace-nowrap shrink-0"
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+                {/* Left Column: Header & Green Row */}
+                <div className="space-y-5 lg:col-span-6">
+                  <div className="space-y-3 border-b border-neutral-200 pb-5">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-xs font-semibold uppercase tracking-wide text-neutral-500">
+                        Cabecera superior
+                      </span>
+                      <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-neutral-700">
+                        <input
+                          type="checkbox"
+                          checked={atochaConfig.showLogo}
+                          onChange={(e) =>
+                            handleUpdateAtochaConfig({ showLogo: e.target.checked })
+                          }
+                          className="h-3.5 w-3.5 accent-[#E21A22]"
+                        />
+                        <span>Logo Cercanías</span>
+                      </label>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                      <div>
+                        <label
+                          htmlFor="atocha-track-label"
+                          className="block text-xs font-medium text-neutral-700 mb-1"
+                        >
+                          Etiqueta vía
+                        </label>
+                        <input
+                          id="atocha-track-label"
+                          type="text"
+                          value={atochaConfig.trackLabel}
+                          onChange={(e) =>
+                            handleUpdateAtochaConfig({ trackLabel: e.target.value })
+                          }
+                          placeholder="Vía"
+                          className="min-h-[40px] w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm font-medium text-neutral-900 focus:border-[#E21A22] focus:outline-none"
+                        />
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="atocha-track-num"
+                          className="block text-xs font-medium text-neutral-700 mb-1"
+                        >
+                          Número vía
+                        </label>
+                        <input
+                          id="atocha-track-num"
+                          type="text"
+                          value={atochaConfig.trackNumber}
+                          onChange={(e) =>
+                            handleUpdateAtochaConfig({ trackNumber: e.target.value })
+                          }
+                          placeholder="8"
+                          className="min-h-[40px] w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm font-semibold font-mono-tabular text-neutral-900 focus:border-[#E21A22] focus:outline-none"
+                        />
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="atocha-rh1"
+                          className="block text-xs font-medium text-neutral-700 mb-1"
+                        >
+                          Título dcha. 1
+                        </label>
+                        <input
+                          id="atocha-rh1"
+                          type="text"
+                          value={atochaConfig.rightHeaderLine1}
+                          onChange={(e) =>
+                            handleUpdateAtochaConfig({
+                              rightHeaderLine1: e.target.value,
+                            })
+                          }
+                          placeholder="Próximo"
+                          className="min-h-[40px] w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 focus:border-[#E21A22] focus:outline-none"
+                        />
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="atocha-rh2"
+                          className="block text-xs font-medium text-neutral-700 mb-1"
+                        >
+                          Título dcha. 2
+                        </label>
+                        <input
+                          id="atocha-rh2"
+                          type="text"
+                          value={atochaConfig.rightHeaderLine2}
+                          onChange={(e) =>
+                            handleUpdateAtochaConfig({
+                              rightHeaderLine2: e.target.value,
+                            })
+                          }
+                          placeholder="tren"
+                          className="min-h-[40px] w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 focus:border-[#E21A22] focus:outline-none"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Green LED Row */}
+                  <div className="space-y-3">
+                    <span className="block text-xs font-semibold uppercase tracking-wide text-neutral-500">
+                      Franja LED verde (destino y minutos)
+                    </span>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                      <div className="sm:col-span-2">
+                        <label
+                          htmlFor="atocha-dest"
+                          className="block text-xs font-medium text-neutral-700 mb-1"
+                        >
+                          Destino principal
+                        </label>
+                        <input
+                          id="atocha-dest"
+                          type="text"
+                          value={atochaConfig.destinationText}
+                          onChange={(e) =>
+                            handleUpdateAtochaConfig({
+                              destinationText: e.target.value,
+                            })
+                          }
+                          placeholder="MÓST.-EL SOTO"
+                          className="min-h-[40px] w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm font-semibold text-neutral-900 focus:border-[#E21A22] focus:outline-none"
+                        />
+                      </div>
+
+                      <div>
+                        <div className="flex items-center justify-between mb-1">
+                          <label
+                            htmlFor="atocha-min"
+                            className="text-xs font-medium text-neutral-700"
+                          >
+                            Minutos
+                          </label>
+                          <label className="inline-flex cursor-pointer items-center gap-1 text-[11px] text-neutral-600">
+                            <input
+                              type="checkbox"
+                              checked={atochaConfig.blinkMinutes}
+                              onChange={(e) =>
+                                handleUpdateAtochaConfig({
+                                  blinkMinutes: e.target.checked,
+                                })
+                              }
+                              className="h-3.5 w-3.5 accent-[#E21A22]"
+                            />
+                            <span>Parpadeo</span>
+                          </label>
+                        </div>
+                        <input
+                          id="atocha-min"
+                          type="text"
+                          value={atochaConfig.minutesText}
+                          onChange={(e) =>
+                            handleUpdateAtochaConfig({ minutesText: e.target.value })
+                          }
+                          placeholder="2"
+                          className="min-h-[40px] w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm font-semibold font-mono-tabular text-neutral-900 focus:border-[#E21A22] focus:outline-none"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Right Column: Amber 2-Line LED */}
+                <div className="space-y-4 lg:col-span-6">
+                  <span className="block text-xs font-semibold uppercase tracking-wide text-neutral-500">
+                    Panel LED ámbar (2 líneas)
+                  </span>
+
+                  <div>
+                    <label
+                      htmlFor="atocha-l1"
+                      className="block text-xs font-medium text-neutral-700 mb-1"
+                    >
+                      Línea 1 (cabecera fija)
+                    </label>
+                    <input
+                      id="atocha-l1"
+                      type="text"
+                      value={atochaConfig.line1Text}
+                      onChange={(e) =>
+                        handleUpdateAtochaConfig({ line1Text: e.target.value })
+                      }
+                      placeholder="PROXIMO TREN:"
+                      className="min-h-[40px] w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm font-semibold text-neutral-900 focus:border-[#E21A22] focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                      <label
+                        htmlFor="atocha-l2"
+                        className="text-xs font-medium text-neutral-700"
+                      >
+                        Línea 2 (paradas o aviso)
+                      </label>
+
+                      <div className="inline-flex rounded-md border border-neutral-200 bg-neutral-50 p-0.5">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleUpdateAtochaConfig({ animateLine2: true })
+                          }
+                          className={`cursor-pointer rounded px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap ${
+                            atochaConfig.animateLine2
+                              ? 'bg-neutral-900 text-white'
+                              : 'text-neutral-600 hover:text-neutral-900'
+                          }`}
+                        >
+                          En movimiento
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleUpdateAtochaConfig({ animateLine2: false })
+                          }
+                          className={`cursor-pointer rounded px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap ${
+                            !atochaConfig.animateLine2
+                              ? 'bg-neutral-900 text-white'
+                              : 'text-neutral-600 hover:text-neutral-900'
+                          }`}
+                        >
+                          Fijo
+                        </button>
+                      </div>
+                    </div>
+
+                    <input
+                      id="atocha-l2"
+                      type="text"
+                      value={atochaConfig.line2Text}
+                      onChange={(e) =>
+                        handleUpdateAtochaConfig({ line2Text: e.target.value })
+                      }
+                      placeholder="EMBAJADORES, LAGUNA, ALUCHE, MJF. PP..."
+                      className="min-h-[40px] w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm font-medium text-neutral-900 focus:border-[#E21A22] focus:outline-none"
+                    />
+                  </div>
+
+                  {atochaConfig.animateLine2 && (
+                    <div className="flex items-center gap-3 pt-1">
+                      <label
+                        htmlFor="atocha-speed"
+                        className="text-xs font-medium text-neutral-600 whitespace-nowrap"
+                      >
+                        Velocidad
+                      </label>
+                      <input
+                        id="atocha-speed"
+                        type="range"
+                        min={12}
+                        max={60}
+                        step={2}
+                        value={atochaConfig.line2SpeedColsPerSec}
+                        onChange={(e) =>
+                          handleUpdateAtochaConfig({
+                            line2SpeedColsPerSec: Number(e.target.value),
+                          })
+                        }
+                        className="flex-1 accent-[#E21A22] cursor-pointer"
+                      />
+                      <span className="font-mono-tabular text-xs text-neutral-600 w-16 text-right">
+                        {atochaConfig.line2SpeedColsPerSec} col/s
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* ADIF ALTA VELOCIDAD WORKSPACE */}
           {system === 'adif' && (
             <div className="space-y-6">
@@ -4610,7 +5127,14 @@ export default function App() {
           </button>
 
           <div className="w-full max-w-[1400px]">
-            {system === 'adif' ? (
+            {system === 'atocha' ? (
+              <AtochaCercaniasCanvas
+                config={atochaConfig}
+                elapsedSec={atochaElapsedSec}
+                withFrame={atochaWithFrame}
+                className="w-full max-w-[1040px] mx-auto"
+              />
+            ) : system === 'adif' ? (
               <AdifAltaVelocidadCanvas
                 config={adifConfig}
                 elapsedSec={adifElapsedSec}

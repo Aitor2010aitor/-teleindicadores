@@ -69,30 +69,56 @@ function getClockDisplay(config: AdifBoardConfig, elapsedSec: number): string {
 
 function drawAdifLogo(ctx: CanvasRenderingContext2D, x: number, y: number) {
   ctx.save();
-  // Stylized green Adif swoop triangle mark
-  ctx.fillStyle = ADIF_GREEN;
-  ctx.beginPath();
-  ctx.moveTo(x, y + 36);
-  ctx.quadraticCurveTo(x + 12, y + 6, x + 36, y + 2);
-  ctx.quadraticCurveTo(x + 32, y + 22, x + 22, y + 34);
-  ctx.quadraticCurveTo(x + 10, y + 28, x, y + 36);
-  ctx.closePath();
-  ctx.fill();
+  const s = 0.5; // 100x100 normalized Adif icon -> ~38px visual height
+  const ix = x - 6;
+  const iy = y - 6;
 
-  ctx.fillStyle = '#FFFFFF';
+  ctx.save();
+  ctx.translate(ix, iy);
+  ctx.scale(s, s);
+
+  ctx.fillStyle = '#006B35';
   ctx.beginPath();
-  ctx.moveTo(x + 11, y + 26);
-  ctx.quadraticCurveTo(x + 18, y + 14, x + 28, y + 11);
-  ctx.quadraticCurveTo(x + 25, y + 22, x + 19, y + 27);
+
+  // Top rounded vertex (~41.8, 16.0)
+  ctx.moveTo(35.8, 19.5);
+  ctx.quadraticCurveTo(41.8, 12.2, 48.5, 19.2);
+
+  // Top-right edge to right rounded vertex (~85.2, 62.5)
+  ctx.lineTo(82.4, 55.8);
+  ctx.quadraticCurveTo(88.2, 62.4, 80.5, 68.8);
+
+  // Bottom-right edge to sharp bottom-left tip of right wing (38.3, 86.0)
+  ctx.lineTo(38.3, 86.0);
+
+  // Right edge of right track curving up to vanishing tip (57.8, 30.5)
+  ctx.bezierCurveTo(50.0, 68.0, 63.5, 44.0, 57.8, 30.5);
+
+  // Left edge of right track curving back down to center-track right corner (26.5, 86.8)
+  ctx.bezierCurveTo(61.8, 43.0, 47.0, 65.0, 26.5, 86.8);
+
+  // Center-track rounded bottom-left heel
+  ctx.bezierCurveTo(22.5, 91.2, 13.0, 91.5, 11.2, 85.2);
+  ctx.bezierCurveTo(9.8, 79.0, 12.5, 69.8, 18.6, 65.5);
+
+  // Right edge of left track curving up to vanishing tip (54.5, 35.2)
+  ctx.bezierCurveTo(32.5, 55.0, 47.5, 42.5, 54.5, 35.2);
+
+  // Left edge of left track curving back down to upper-left wing tip (17.5, 60.8)
+  ctx.bezierCurveTo(46.0, 42.0, 31.0, 52.5, 17.5, 60.8);
+
+  // Left outer edge back up to top vertex
+  ctx.lineTo(35.8, 19.5);
   ctx.closePath();
   ctx.fill();
+  ctx.restore();
 
   // "adif" wordmark
   ctx.fillStyle = NAVY;
-  ctx.font = 'italic 700 32px "Plus Jakarta Sans", Arial, sans-serif';
+  ctx.font = '700 32px "Plus Jakarta Sans", Arial, sans-serif';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
-  ctx.fillText('adif', x + 40, y + 32);
+  ctx.fillText('adif', x + 41, y + 32);
   ctx.restore();
 }
 
