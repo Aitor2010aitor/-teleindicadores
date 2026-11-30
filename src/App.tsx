@@ -1,5 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Tutorial from './tutorial/Tutorial';
 import {
+  GraduationCap,
   ArrowDown,
   ArrowLeft,
   ArrowRight,
@@ -19,6 +21,7 @@ import {
   Plus,
   RotateCcw,
   SlidersHorizontal,
+  Music2,
   Trash2,
   X,
 } from 'lucide-react';
@@ -1513,6 +1516,57 @@ export default function App() {
   const [madridStyle, setMadridStyle] = useState<MadridStyle>('station');
   const [mode, setMode] = useState<WorkspaceMode>('simple');
 
+  // Tutorial guiado: guarda lo que el usuario tenía abierto para dejarlo igual al salir
+  const [tutorialSignal, setTutorialSignal] = useState(0);
+  type TutorialSnapshot = {
+    system: BoardSystem;
+    adifStyle: AdifStyle;
+    madridStyle: MadridStyle;
+    mode: WorkspaceMode;
+    valenciaConfig: MetrovalenciaConfig;
+    showHardwareOptions: boolean;
+  };
+  const tutorialSnapshotRef = useRef<TutorialSnapshot | null>(null);
+  // Se rellena más abajo, cuando ya existen todos los estados
+  const tutorialStateRef = useRef<TutorialSnapshot | null>(null);
+
+  const restoreTutorialSnapshot = useCallback(() => {
+    const snap = tutorialSnapshotRef.current;
+    if (!snap) return;
+    setSystem(snap.system);
+    setAdifStyle(snap.adifStyle);
+    setMadridStyle(snap.madridStyle);
+    setMode(snap.mode);
+    // Los ejemplos del tutorial escriben en el editor: se deja todo como estaba
+    setValenciaConfig(snap.valenciaConfig);
+    setShowHardwareOptions(snap.showHardwareOptions);
+  }, []);
+
+  const handleTutorialStart = useCallback(() => {
+    tutorialSnapshotRef.current = tutorialStateRef.current ? { ...tutorialStateRef.current } : null;
+  }, []);
+
+  const handleTutorialAction = useCallback(
+    (accion: string) => {
+      // Varias acciones separadas por ";" → "system:adif;adifStyle:modern"
+      for (const parte of accion.split(';')) {
+        const [clave, valor] = parte.trim().split(':');
+        if (clave === 'restore') restoreTutorialSnapshot();
+        else if (clave === 'system') setSystem(valor as BoardSystem);
+        else if (clave === 'adifStyle') setAdifStyle(valor as AdifStyle);
+        else if (clave === 'madridStyle') setMadridStyle(valor as MadridStyle);
+        else if (clave === 'mode') setMode(valor as WorkspaceMode);
+        else if (clave === 'hardware') setShowHardwareOptions(valor === 'abrir');
+      }
+    },
+    [restoreTutorialSnapshot]
+  );
+
+  const handleTutorialEnd = useCallback(() => {
+    restoreTutorialSnapshot();
+    tutorialSnapshotRef.current = null;
+  }, [restoreTutorialSnapshot]);
+
   // Metrovalencia station indicator state
   const [valenciaConfig, setValenciaConfig] = useState<MetrovalenciaConfig>(
     createDefaultValenciaConfig
@@ -1592,6 +1646,14 @@ export default function App() {
   const [withHousing, setWithHousing] = useState(false);
   const [darkStage, setDarkStage] = useState(false);
   const [showHardwareOptions, setShowHardwareOptions] = useState(false);
+  tutorialStateRef.current = {
+    system,
+    adifStyle,
+    madridStyle,
+    mode,
+    valenciaConfig,
+    showHardwareOptions,
+  };
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [videoLoops, setVideoLoops] = useState<1 | 2>(1);
 
@@ -2957,7 +3019,8 @@ export default function App() {
         (mode === 'simple' && simpleHasDynamicItem)));
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F3F4F6] text-neutral-900">
+    <>
+    <div data-tour-root className="min-h-screen flex flex-col bg-[#F3F4F6] text-neutral-900">
       {/* Top Bar: 3-zone contract */}
       <header className="border-b border-neutral-200 bg-white">
         <div className="mx-auto flex max-w-[1200px] items-center justify-between gap-6 px-4 py-3.5 sm:px-6">
@@ -2969,6 +3032,7 @@ export default function App() {
           </a>
 
           <nav
+            data-tour="sistemas"
             aria-label="Tipo de indicador"
             className="flex items-center gap-4 sm:gap-6 text-sm font-medium overflow-x-auto"
           >
@@ -3040,7 +3104,17 @@ export default function App() {
             </button>
           </nav>
 
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              data-tour="tutorial"
+              onClick={() => setTutorialSignal((n) => n + 1)}
+              className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600"
+            >
+              <GraduationCap className="h-4 w-4" aria-hidden="true" />
+              <span className="hidden sm:inline">Tutorial</span>
+            </button>
+            <div data-tour="descargar" className="shrink-0">
             {system === 'valencia' || system === 'atocha' || system === 'madrid' ? (
               <button
                 type="button"
@@ -3098,6 +3172,7 @@ export default function App() {
                 <span>Descargar PNG</span>
               </button>
             )}
+            </div>
           </div>
         </div>
       </header>
@@ -3142,7 +3217,7 @@ export default function App() {
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div data-tour="estilos" className="flex flex-wrap items-center gap-3 self-start lg:self-auto">
             {system === 'madrid' && (
               <div
                 role="tablist"
@@ -3274,6 +3349,7 @@ export default function App() {
 
         {/* Hero Preview Stage */}
         <section
+          data-tour="vista-previa"
           aria-label="Vista previa del indicador"
           className={`rounded-xl border transition-colors ${
             darkStage
@@ -3620,6 +3696,7 @@ export default function App() {
 
           {/* Stage Footer: Unboxed Metadata + Actions */}
           <div
+            data-tour="controles"
             className={`mt-5 flex flex-col gap-4 border-t pt-4 sm:flex-row sm:items-center sm:justify-between ${
               darkStage ? 'border-neutral-800' : 'border-neutral-200'
             }`}
@@ -3872,6 +3949,7 @@ export default function App() {
 
         {/* Main Workspace Card */}
         <section
+          data-tour="editor"
           aria-label="Configuración"
           className="mt-6 rounded-xl border border-neutral-200 bg-white p-5 sm:p-7 space-y-6"
         >
@@ -3879,7 +3957,7 @@ export default function App() {
           {system === 'atocha' && (
             <div className="space-y-6">
               {/* Quick Presets */}
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-neutral-200 pb-4">
+              <div data-tour="atocha-ejemplos" className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-neutral-200 pb-4">
                 <div>
                   <h2 className="text-base font-semibold text-neutral-900">
                     Teleindicador de andén · Cercanías Atocha
@@ -3909,7 +3987,7 @@ export default function App() {
 
               <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
                 {/* Left Column: Header & Green Row */}
-                <div className="space-y-5 lg:col-span-6">
+                <div data-tour="atocha-izquierda" className="space-y-5 lg:col-span-6">
                   <div className="space-y-3 border-b border-neutral-200 pb-5">
                     <div className="flex items-center justify-between gap-3">
                       <span className="text-xs font-semibold uppercase tracking-wide text-neutral-500">
@@ -4012,7 +4090,7 @@ export default function App() {
                   </div>
 
                   {/* Green LED Row */}
-                  <div className="space-y-3">
+                  <div data-tour="atocha-verde" className="space-y-3">
                     <span className="block text-xs font-semibold uppercase tracking-wide text-neutral-500">
                       Franja LED verde (destino y minutos)
                     </span>
@@ -4076,7 +4154,7 @@ export default function App() {
                 </div>
 
                 {/* Right Column: Amber 2-Line LED */}
-                <div className="space-y-4 lg:col-span-6">
+                <div data-tour="atocha-ambar" className="space-y-4 lg:col-span-6">
                   <span className="block text-xs font-semibold uppercase tracking-wide text-neutral-500">
                     Panel LED ámbar (2 líneas)
                   </span>
@@ -4187,7 +4265,7 @@ export default function App() {
           {system === 'adif' && adifStyle === 'classic' && (
             <div className="space-y-6">
               {/* Quick Presets */}
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-neutral-200 pb-4">
+              <div data-tour="adifc-ejemplos" className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-neutral-200 pb-4">
                 <div>
                   <h2 className="text-base font-semibold text-neutral-900">
                     Pantalla clásica amarilla · Salidas / Llegadas Adif
@@ -4219,7 +4297,7 @@ export default function App() {
               </div>
 
               {/* Header & Clock Toolbar */}
-              <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between border-b border-neutral-200 pb-5">
+              <div data-tour="adifc-cabecera" className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between border-b border-neutral-200 pb-5">
                 <div className="inline-flex rounded-lg border border-neutral-200 bg-neutral-50 p-1 w-fit">
                   {(
                     [
@@ -4306,6 +4384,7 @@ export default function App() {
               </div>
 
               {/* Train Rows */}
+              <div data-tour="adifc-trenes">
               {adifYellowConfig.rows.length === 0 ? (
                 <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-neutral-300 bg-neutral-50/70 py-10 px-4 text-center">
                   <p className="text-sm font-medium text-neutral-700">
@@ -4494,6 +4573,7 @@ export default function App() {
                   ))}
                 </div>
               )}
+              </div>
             </div>
           )}
 
@@ -4501,7 +4581,7 @@ export default function App() {
           {system === 'adif' && adifStyle === 'modern' && (
             <div className="space-y-6">
               {/* Quick Presets */}
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-neutral-200 pb-4">
+              <div data-tour="adifav-ejemplos" className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-neutral-200 pb-4">
                 <div>
                   <h2 className="text-base font-semibold text-neutral-900">
                     Panel de estación Alta Velocidad · Adif
@@ -4533,7 +4613,7 @@ export default function App() {
               </div>
 
               {/* Header & Clock Toolbar */}
-              <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between border-b border-neutral-200 pb-5">
+              <div data-tour="adifav-cabecera" className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between border-b border-neutral-200 pb-5">
                 <div className="flex flex-wrap items-center gap-4">
                   {/* Salidas / Llegadas */}
                   <div className="inline-flex rounded-lg border border-neutral-200 bg-neutral-50 p-1">
@@ -4586,7 +4666,7 @@ export default function App() {
                 </div>
 
                 {/* Clock & Add Row */}
-                <div className="flex flex-wrap items-center gap-3">
+                <div data-tour="adifav-reloj" className="flex flex-wrap items-center gap-3">
                   <div className="flex items-center gap-2">
                     <label
                       htmlFor="adif-clock"
@@ -4644,6 +4724,7 @@ export default function App() {
               </div>
 
               {/* Train Rows List */}
+              <div data-tour="adifav-trenes">
               {adifConfig.rows.length === 0 ? (
                 <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-neutral-300 bg-neutral-50/70 py-10 px-4 text-center">
                   <p className="text-sm font-medium text-neutral-700">
@@ -4847,6 +4928,7 @@ export default function App() {
                   ))}
                 </div>
               )}
+              </div>
             </div>
           )}
 
@@ -4854,7 +4936,7 @@ export default function App() {
           {system === 'renfe' && (
             <div className="space-y-6">
               {/* Quick Presets */}
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-neutral-200 pb-4">
+              <div data-tour="renfe-ejemplos" className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-neutral-200 pb-4">
                 <div>
                   <h2 className="text-base font-semibold text-neutral-900">
                     Pantalla interior Renfe Media Distancia
@@ -4883,7 +4965,7 @@ export default function App() {
               </div>
 
               {/* Screen mode + Central message */}
-              <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+              <div data-tour="renfe-central" className="grid grid-cols-1 gap-5 lg:grid-cols-12">
                 <div className="space-y-4 lg:col-span-7">
                   <div className="rounded-lg border border-neutral-200 bg-neutral-50/60 p-4 space-y-4">
                     <div>
@@ -5203,7 +5285,7 @@ export default function App() {
                   </div>
 
                   {/* Bottom Destination & Coach */}
-                  <div className="rounded-lg border border-neutral-200 bg-neutral-50/60 p-4 space-y-3">
+                  <div data-tour="renfe-destino" className="rounded-lg border border-neutral-200 bg-neutral-50/60 p-4 space-y-3">
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
                       <div className="sm:col-span-8">
                         <label
@@ -5291,7 +5373,7 @@ export default function App() {
                 </div>
 
                 {/* Right Column: Temp, Clock, Service Label */}
-                <div className="space-y-4 lg:col-span-5">
+                <div data-tour="renfe-derecha" className="space-y-4 lg:col-span-5">
                   <div className="rounded-lg border border-neutral-200 bg-neutral-50/60 p-4 space-y-4">
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <div>
@@ -5413,7 +5495,7 @@ export default function App() {
               </div>
 
               {/* Scrolling notice line below station name */}
-              <div className="rounded-lg border border-neutral-200 bg-neutral-50/60 p-4 space-y-3">
+              <div data-tour="renfe-aviso" className="rounded-lg border border-neutral-200 bg-neutral-50/60 p-4 space-y-3">
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                   <label
                     htmlFor="renfe-ticker"
@@ -5522,7 +5604,7 @@ export default function App() {
               </div>
 
               {/* Modo de visualización y orden de ciclo */}
-              <div className="rounded-lg border border-neutral-200 bg-neutral-50/70 p-4 space-y-3">
+              <div data-tour="anden-modo" className="rounded-lg border border-neutral-200 bg-neutral-50/70 p-4 space-y-3">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <div>
                     <span className="block text-xs font-semibold uppercase tracking-wide text-neutral-500">
@@ -5614,7 +5696,7 @@ export default function App() {
               {/* Dos bloques editables: Cuenta atrás + Tren entrando */}
               <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
                 {/* Bloque Cuenta atrás */}
-                <div className="rounded-lg border border-neutral-200 bg-neutral-50/70 p-4 space-y-4">
+                <div data-tour="anden-cuenta" className="rounded-lg border border-neutral-200 bg-neutral-50/70 p-4 space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h3 className="text-xs font-semibold uppercase tracking-wide text-neutral-500">
                       {madridStationConfig.viewMode === 'cycle'
@@ -5762,7 +5844,7 @@ export default function App() {
                 </div>
 
                 {/* Bloque Tren entrando */}
-                <div className="rounded-lg border border-neutral-200 bg-neutral-50/70 p-4 space-y-4">
+                <div data-tour="anden-entrando" className="rounded-lg border border-neutral-200 bg-neutral-50/70 p-4 space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h3 className="text-xs font-semibold uppercase tracking-wide text-neutral-500">
                       {madridStationConfig.viewMode === 'cycle'
@@ -5952,7 +6034,7 @@ export default function App() {
           {system === 'madrid' && madridStyle === 'lcd' && (
             <div className="space-y-6">
               {/* Quick Presets */}
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-neutral-200 pb-4">
+              <div data-tour="lcd-ejemplos" className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-neutral-200 pb-4">
                 <div>
                   <h2 className="text-base font-semibold text-neutral-900">
                     Recorrido y estaciones
@@ -5981,7 +6063,7 @@ export default function App() {
               </div>
 
               {/* 3 Stations + Active Stop + Direction */}
-              <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+              <div data-tour="lcd-estaciones" className="grid grid-cols-1 gap-5 lg:grid-cols-12">
                 <div className="space-y-3 lg:col-span-7">
                   {(
                     [
@@ -6053,7 +6135,7 @@ export default function App() {
                 </div>
 
                 {/* Right column: Direction, Clock, Logo */}
-                <div className="space-y-4 lg:col-span-5">
+                <div data-tour="lcd-derecha" className="space-y-4 lg:col-span-5">
                   <div className="rounded-lg border border-neutral-200 bg-neutral-50/60 p-4 space-y-4">
                     <div>
                       <span className="block text-xs font-medium text-neutral-700 mb-2">
@@ -6195,7 +6277,7 @@ export default function App() {
               </div>
 
               {/* Bottom Scrolling Banner Controls */}
-              <div className="rounded-lg border border-neutral-200 bg-neutral-50/60 p-4 space-y-3">
+              <div data-tour="lcd-banner" className="rounded-lg border border-neutral-200 bg-neutral-50/60 p-4 space-y-3">
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                   <label
                     htmlFor="madrid-ticker"
@@ -6286,7 +6368,7 @@ export default function App() {
                   </p>
                 </div>
 
-                <div className="flex flex-wrap gap-1.5">
+                <div data-tour="mv-ejemplos" className="flex flex-wrap gap-1.5">
                   {VALENCIA_PRESETS.map((preset) => (
                     <button
                       key={preset.id}
@@ -6304,13 +6386,13 @@ export default function App() {
               </div>
 
               {/* Reloj, Cabecera y Posición del bloque de hora */}
-              <div className="rounded-lg border border-neutral-200 bg-neutral-50/70 p-4 space-y-4">
+              <div data-tour="mv-cabecera" className="rounded-lg border border-neutral-200 bg-neutral-50/70 p-4 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <h3 className="text-xs font-semibold uppercase tracking-wide text-neutral-500">
                     Reloj LED rojo y disposición
                   </h3>
                   <div className="flex flex-wrap items-center gap-4">
-                    <label className="inline-flex items-center gap-2 text-xs font-medium text-neutral-700 cursor-pointer">
+                    <label data-tour="mv-hora-actual" className="inline-flex items-center gap-2 text-xs font-medium text-neutral-700 cursor-pointer">
                       <input
                         type="checkbox"
                         checked={valenciaConfig.useLiveClock}
@@ -6323,7 +6405,7 @@ export default function App() {
                       />
                       <span>Hora actual</span>
                     </label>
-                    <label className="inline-flex items-center gap-2 text-xs font-medium text-neutral-700 cursor-pointer">
+                    <label data-tour="mv-parpadeo" className="inline-flex items-center gap-2 text-xs font-medium text-neutral-700 cursor-pointer">
                       <input
                         type="checkbox"
                         checked={valenciaConfig.blinkClockColon}
@@ -6340,7 +6422,7 @@ export default function App() {
                 </div>
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                  <div>
+                  <div data-tour="mv-reloj">
                     <label
                       htmlFor="val-clock"
                       className="block text-xs font-medium text-neutral-700 mb-1.5"
@@ -6360,7 +6442,7 @@ export default function App() {
                     />
                   </div>
 
-                  <div>
+                  <div data-tour="mv-titulo">
                     <label
                       htmlFor="val-header"
                       className="block text-xs font-medium text-neutral-700 mb-1.5"
@@ -6381,13 +6463,14 @@ export default function App() {
                     />
                   </div>
 
-                  <div>
+                  <div data-tour="mv-bloque">
                     <span className="block text-xs font-medium text-neutral-700 mb-1.5">
                       Bloque de tiempo/minutos
                     </span>
                     <div className="inline-flex w-full rounded-md border border-neutral-200 bg-white p-0.5">
                       <button
                         type="button"
+                        data-tour="mv-bloque-izq"
                         onClick={() =>
                           handleUpdateValenciaConfig({ timePosition: 'left' })
                         }
@@ -6401,6 +6484,7 @@ export default function App() {
                       </button>
                       <button
                         type="button"
+                        data-tour="mv-bloque-der"
                         onClick={() =>
                           handleUpdateValenciaConfig({ timePosition: 'right' })
                         }
@@ -6418,19 +6502,20 @@ export default function App() {
               </div>
 
               {/* Filas de trenes (L + número + destino + tiempo parpadeante) */}
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+              <div data-tour="mv-trenes" className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 {([0, 1] as const).map((idx) => {
                   const row = valenciaConfig.rows[idx];
                   return (
                     <div
                       key={row.id}
+                      data-tour={`mv-tren-${idx}`}
                       className="rounded-lg border border-neutral-200 bg-neutral-50/70 p-4 space-y-3"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-semibold uppercase tracking-wide text-neutral-500">
                           {idx === 0 ? 'Primer tren (arriba)' : 'Segundo tren (abajo)'}
                         </span>
-                        <label className="inline-flex items-center gap-2 text-xs font-medium text-amber-700 cursor-pointer">
+                        <label data-tour={`mv-llegando-${idx}`} className="inline-flex items-center gap-2 text-xs font-medium text-amber-700 cursor-pointer">
                           <input
                             type="checkbox"
                             checked={row.isArriving}
@@ -6446,7 +6531,7 @@ export default function App() {
                       </div>
 
                       <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
-                        <div className="sm:col-span-3">
+                        <div data-tour={`mv-linea-${idx}`} className="sm:col-span-3">
                           <label
                             htmlFor={`val-line-${idx}`}
                             className="block text-xs font-medium text-neutral-700 mb-1"
@@ -6467,7 +6552,7 @@ export default function App() {
                           />
                         </div>
 
-                        <div className="sm:col-span-6">
+                        <div data-tour={`mv-destino-${idx}`} className="sm:col-span-6">
                           <label
                             htmlFor={`val-dest-${idx}`}
                             className="block text-xs font-medium text-neutral-700 mb-1"
@@ -6488,7 +6573,7 @@ export default function App() {
                           />
                         </div>
 
-                        <div className="sm:col-span-3">
+                        <div data-tour={`mv-min-${idx}`} className="sm:col-span-3">
                           <label
                             htmlFor={`val-time-${idx}`}
                             className="block text-xs font-medium text-neutral-700 mb-1"
@@ -6515,7 +6600,7 @@ export default function App() {
               </div>
 
               {/* Aviso inferior rojo y pie FGV */}
-              <div className="rounded-lg border border-neutral-200 bg-neutral-50/70 p-4 space-y-4">
+              <div data-tour="mv-aviso" className="rounded-lg border border-neutral-200 bg-neutral-50/70 p-4 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <label
                     htmlFor="val-notice"
@@ -6524,7 +6609,7 @@ export default function App() {
                     Franja inferior de avisos (LED rojo)
                   </label>
                   <div className="flex flex-wrap items-center gap-3">
-                    <div className="inline-flex rounded-md border border-neutral-200 bg-white p-0.5">
+                    <div data-tour="mv-aviso-modo" className="inline-flex rounded-md border border-neutral-200 bg-white p-0.5">
                       <button
                         type="button"
                         onClick={() =>
@@ -6581,6 +6666,7 @@ export default function App() {
                 </div>
 
                 <input
+                  data-tour="mv-aviso-texto"
                   id="val-notice"
                   type="text"
                   value={valenciaConfig.noticeText}
@@ -6592,7 +6678,7 @@ export default function App() {
                 />
 
                 <div className="grid grid-cols-1 gap-4 pt-1 sm:grid-cols-3 items-end">
-                  <div className="sm:col-span-2">
+                  <div data-tour="mv-pie" className="sm:col-span-2">
                     <label
                       htmlFor="val-footer"
                       className="block text-xs font-medium text-neutral-700 mb-1"
@@ -6610,7 +6696,7 @@ export default function App() {
                       className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm font-medium text-neutral-900 focus:border-amber-600 focus:outline-none"
                     />
                   </div>
-                  <label className="inline-flex items-center gap-2 text-xs font-medium text-neutral-700 cursor-pointer pb-2">
+                  <label data-tour="mv-fgv" className="inline-flex items-center gap-2 text-xs font-medium text-neutral-700 cursor-pointer pb-2">
                     <input
                       type="checkbox"
                       checked={valenciaConfig.showFgvLogo}
@@ -6630,7 +6716,7 @@ export default function App() {
 
           {/* MODE 1: CARTEL SENCILLO */}
           {system === 'led' && mode === 'simple' && (
-            <div className="space-y-4">
+            <div data-tour="led-sencillo" className="space-y-4">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <h2 className="text-base font-semibold text-neutral-900">
@@ -6748,7 +6834,7 @@ export default function App() {
 
           {/* MODE 2: VÍDEO POR PANTALLAS */}
           {system === 'led' && mode === 'video' && (
-            <div className="space-y-5">
+            <div data-tour="led-video" className="space-y-5">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <h2 className="text-base font-semibold text-neutral-900">
@@ -6999,7 +7085,7 @@ export default function App() {
 
           {/* MODE 3: VARIOS A LA VEZ (ZIP) */}
           {system === 'led' && mode === 'batch' && (
-            <div className="space-y-5">
+            <div data-tour="led-zip" className="space-y-5">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <h2 className="text-base font-semibold text-neutral-900">
@@ -7167,7 +7253,7 @@ export default function App() {
 
           {/* Collapsible Panel Appearance & Hardware Options (LED only) */}
           {system === 'led' && (
-          <div className="pt-4 border-t border-neutral-200">
+          <div data-tour="led-hardware" className="pt-4 border-t border-neutral-200">
             <button
               type="button"
               onClick={() => setShowHardwareOptions((prev) => !prev)}
@@ -7356,6 +7442,25 @@ export default function App() {
         </section>
       </main>
 
+      {/* Créditos */}
+      <footer className="border-t border-neutral-200 bg-white">
+        <div className="mx-auto flex max-w-[1200px] flex-col items-center justify-between gap-3 px-4 py-5 text-sm text-neutral-600 sm:flex-row sm:px-6">
+          <p>
+            <span className="font-semibold text-neutral-900">MetroLED</span> · Creado por{' '}
+            <span className="font-semibold text-neutral-900">Aitor</span>
+          </p>
+          <a
+            href="https://www.tiktok.com/@aitor2010aitor"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-2 rounded-full border border-neutral-200 px-3.5 py-1.5 font-medium text-neutral-800 transition-colors hover:border-neutral-900 hover:bg-neutral-900 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600"
+          >
+            <Music2 className="h-4 w-4" aria-hidden="true" />
+            Sígueme en TikTok · @aitor2010aitor
+          </a>
+        </div>
+      </footer>
+
       {/* Real MP4 Video Preview Modal */}
       {previewVideo && (
         <div
@@ -7500,5 +7605,12 @@ export default function App() {
         </div>
       )}
     </div>
+    <Tutorial
+      startSignal={tutorialSignal}
+      onStart={handleTutorialStart}
+      onAction={handleTutorialAction}
+      onEnd={handleTutorialEnd}
+    />
+    </>
   );
 }

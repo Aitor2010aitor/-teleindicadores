@@ -6,3 +6,8 @@ coverage/
 *.log
 .env*
 !.env.example
+
+# Modelos de Kokoro (pesados, se descargan aparte)
+scripts/kokoro/
+# Config local de Claude
+.claude/
