@@ -3593,19 +3593,6 @@ export default function App() {
                 </button>
                 <button
                   role="tab"
-                  aria-selected={valenciaStyle === 'coche-video'}
-                  type="button"
-                  onClick={() => setValenciaStyle('coche-video')}
-                  className={`min-h-[38px] cursor-pointer rounded-md px-3.5 py-1.5 text-sm font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-amber-600 ${
-                    valenciaStyle === 'coche-video'
-                      ? 'bg-neutral-900 text-white'
-                      : 'text-neutral-600 hover:text-neutral-900'
-                  }`}
-                >
-                  Vídeo por pantallas
-                </button>
-                <button
-                  role="tab"
                   aria-selected={false}
                   type="button"
                   onClick={() => setSystem('led')}
