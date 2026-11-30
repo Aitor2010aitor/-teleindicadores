@@ -46,6 +46,8 @@ export interface SceneItem {
   offsetCols: number;
   motion: LayerMotion;
   speedColsPerSec: number;
+  animateToPos?: boolean;
+  animFrom?: 'origin' | 'left' | 'right';
 }
 
 export interface SequenceScene {
@@ -112,6 +114,8 @@ export function sceneToRenderLayers(
     offsetCols: item.offsetCols,
     motion: item.motion,
     speedColsPerSec: item.speedColsPerSec,
+    animateToPos: item.animateToPos,
+    animFrom: item.animFrom,
   }));
 }
 
@@ -492,6 +496,8 @@ export async function exportLayersToMp4(options: {
     offsetCols: it.offsetCols,
     motion: it.motion,
     speedColsPerSec: it.speedColsPerSec,
+        animateToPos: it.animateToPos,
+        animFrom: it.animFrom,
   }));
 
   const probe = composeLedLayersMatrix({
@@ -532,6 +538,8 @@ export async function exportLayersToMp4(options: {
         offsetCols: it.offsetCols,
         motion: it.motion,
         speedColsPerSec: it.speedColsPerSec,
+        animateToPos: it.animateToPos,
+        animFrom: it.animFrom,
       }));
       const matrix = composeLedLayersMatrix({
         layers,

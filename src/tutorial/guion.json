@@ -50,7 +50,7 @@
         },
         {
           "id": "sistemas",
-          "objetivo": "sistemas",
+          "objetivo": "logo",
           "accion": "inicio:no;system:madrid",
           "frases": [
             {
@@ -59,7 +59,7 @@
             },
             {
               "id": "p02b",
-              "texto": "Desde esta barra puedes cambiar de indicador cuando quieras, y el logo de MetroLED te devuelve a la pantalla de inicio."
+              "texto": "Para cambiar de indicador, pulsa el logo de MetroLED: te devuelve a la pantalla de inicio y eliges otro."
             }
           ]
         },
@@ -194,7 +194,7 @@
             },
             {
               "id": "ac01b",
-              "texto": "Primero eliges Adif arriba y, en los estilos, la pantalla clásica."
+              "texto": "Primero eliges Adif en la pantalla de inicio y, en los estilos, la pantalla clásica."
             }
           ]
         },
@@ -385,7 +385,7 @@
       "pasos": [
         {
           "id": "intro",
-          "objetivo": "sistemas",
+          "objetivo": "logo",
           "accion": "system:atocha",
           "frases": [
             {
@@ -394,7 +394,7 @@
             },
             {
               "id": "at01b",
-              "texto": "Lo eliges arriba, en Atocha."
+              "texto": "Lo eliges en la pantalla de inicio, dentro de Adif, en Andén Atocha."
             }
           ]
         },
@@ -485,7 +485,7 @@
       "pasos": [
         {
           "id": "intro",
-          "objetivo": "sistemas",
+          "objetivo": "logo",
           "accion": "system:renfe",
           "frases": [
             {
@@ -494,7 +494,7 @@
             },
             {
               "id": "rf01b",
-              "texto": "La eliges arriba, en Renfe."
+              "texto": "La eliges en la pantalla de inicio, en Renfe."
             }
           ]
         },
@@ -777,7 +777,7 @@
       "pasos": [
         {
           "id": "intro",
-          "objetivo": "sistemas",
+          "objetivo": "logo",
           "accion": "system:valencia",
           "frases": [
             {
@@ -786,7 +786,7 @@
             },
             {
               "id": "mv02",
-              "texto": "Lo eliges arriba, en Metrovalencia. Te enseño cada control, uno a uno."
+              "texto": "Lo eliges en la pantalla de inicio, en Metrovalencia. Te enseño cada control, uno a uno."
             }
           ]
         },

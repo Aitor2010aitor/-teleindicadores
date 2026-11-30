@@ -26,7 +26,7 @@ Idea clave: **la página no se toca**. Solo se marcan los elementos con `data-to
 
 ```html
 <div data-tour-root>                <!-- contenedor que se va a "mover con la cámara" -->
-  <nav data-tour="sistemas">…</nav>
+  <a data-tour="logo">MetroLED</a>
   <section data-tour="vista-previa">…</section>
   <button data-tour="descargar">…</button>
 </div>

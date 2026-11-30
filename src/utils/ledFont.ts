@@ -1241,6 +1241,12 @@ export interface LedLayerRenderInput {
   offsetCols: number;
   motion: LayerMotion;
   speedColsPerSec: number;
+  /** Fijo, pero se desliza desde su sitio hasta la posición (offsetCols). */
+  animateToPos?: boolean;
+  /** De dónde llega al animar: su sitio, la izquierda o la derecha. */
+  animFrom?: 'origin' | 'left' | 'right';
+  /** Muestra ya la posición final (vídeo parado). */
+  settled?: boolean;
   hidden?: boolean;
 }
 
@@ -1382,7 +1388,20 @@ export function composeLedLayersMatrix(options: ComposeLayersOptions): BuiltMatr
       } else if (layer.align === 'right') {
         baseX = safeEndCol - width;
       }
-      const startX = baseX + layer.offsetCols;
+      const targetX0 = baseX + layer.offsetCols;
+      let startX = targetX0;
+      if (layer.animateToPos && !layer.settled) {
+        const from =
+          layer.animFrom === 'right'
+            ? safeEndCol
+            : layer.animFrom === 'left'
+            ? safeStartCol - width
+            : baseX;
+        const sp = Math.max(1, layer.speedColsPerSec || 30);
+        const dist = targetX0 - from;
+        const moved = Math.min(Math.abs(dist), Math.floor(elapsedSec * sp));
+        startX = from + Math.sign(dist) * moved;
+      }
 
       for (let x = 0; x < width; x++) {
         const targetX = startX + x;

@@ -114,6 +114,17 @@ import {
   ValenciaTrainRow,
 } from './components/MetrovalenciaCanvas';
 import {
+  exportMetrovalenciaCocheToMp4,
+  exportMetrovalenciaCocheToPngBlob,
+  getMetrovalenciaCocheCycleDurationSec,
+  MetrovalenciaCocheCanvas,
+  MetrovalenciaCocheConfig,
+  ValenciaCenterIntensity,
+  ValenciaCochePart,
+  ValenciaRedSideMode,
+} from './components/MetrovalenciaCocheCanvas';
+import { CocheVideo } from './components/CocheVideo';
+import {
   exportMetroMadridStationToMp4,
   exportMetroMadridStationToPngBlob,
   getMadridStationCycleDurationSec,
@@ -127,7 +138,8 @@ import {
 type BoardSystem = 'valencia' | 'atocha' | 'adif' | 'renfe' | 'madrid' | 'led';
 type AdifStyle = 'classic' | 'modern';
 type MadridStyle = 'station' | 'lcd';
-type WorkspaceMode = 'simple' | 'video' | 'batch';
+type ValenciaStyle = 'station' | 'coche' | 'coche-video';
+type WorkspaceMode = 'simple' | 'video' | 'batch' | 'coche';
 type WidthPreset = 'auto' | '97' | '72' | '128';
 type BatchArrowOverride = 'inherit' | 'both' | 'none';
 
@@ -1177,6 +1189,69 @@ const VALENCIA_PRESETS: ValenciaPreset[] = [
   },
 ];
 
+interface ValenciaCochePreset {
+  id: string;
+  label: string;
+  config: MetrovalenciaCocheConfig;
+}
+
+function createDefaultValenciaCocheConfig(): MetrovalenciaCocheConfig {
+  return {
+    part: 'matricula',
+    lineNumber: '3',
+    destination: 'MACHADO',
+    redSidesMode: 'photo',
+    redSideCols: 11,
+    centerIntensity: 'normal',
+    animateScroll: false,
+    scrollSpeedColsPerSec: 28,
+  };
+}
+
+const VALENCIA_COCHE_PRESETS: ValenciaCochePreset[] = [
+  {
+    id: 'coche-3-machado',
+    label: '3 MACHADO (foto)',
+    config: createDefaultValenciaCocheConfig(),
+  },
+  {
+    id: 'coche-5-aeroport',
+    label: '5 AEROPORT',
+    config: {
+      ...createDefaultValenciaCocheConfig(),
+      lineNumber: '5',
+      destination: 'AEROPORT',
+    },
+  },
+  {
+    id: 'coche-1-betera',
+    label: '1 BÉTERA',
+    config: {
+      ...createDefaultValenciaCocheConfig(),
+      lineNumber: '1',
+      destination: 'BÉTERA',
+    },
+  },
+  {
+    id: 'coche-7-maritim',
+    label: '7 MARÍTIM',
+    config: {
+      ...createDefaultValenciaCocheConfig(),
+      lineNumber: '7',
+      destination: 'MARÍTIM',
+    },
+  },
+  {
+    id: 'coche-9-riba-roja',
+    label: '9 RIBA-ROJA',
+    config: {
+      ...createDefaultValenciaCocheConfig(),
+      lineNumber: '9',
+      destination: 'RIBA-ROJA',
+    },
+  },
+];
+
 const DIRECTION_OPTIONS: {
   value: ArrowDirection;
   label: string;
@@ -1228,9 +1303,8 @@ function createDefaultScenes(): SequenceScene[] {
         },
         {
           id: 'sc-1-b',
-          kind: 'countdown',
+          kind: 'text',
           text: 'TREN',
-          countdownSeconds: 5,
           align: 'right',
           offsetCols: 0,
           motion: 'static',
@@ -1291,6 +1365,7 @@ function ItemRowEditor({
   onDelete,
 }: ItemRowEditorProps) {
   const isMoving = item.motion !== 'static';
+  const animPos = Boolean(item.animateToPos) && !isMoving;
 
   return (
     <div className="rounded-lg border border-neutral-200 bg-neutral-50/70 p-3.5 space-y-3">
@@ -1301,7 +1376,6 @@ function ItemRowEditor({
             [
               { val: 'text', label: 'Texto' },
               { val: 'clock', label: 'Hora' },
-              { val: 'countdown', label: 'Cuenta atrás' },
             ] as { val: SceneItemKind; label: string }[]
           ).map((opt) => (
             <button
@@ -1466,6 +1540,65 @@ function ItemRowEditor({
           </div>
         </div>
 
+        {/* Animación hasta la posición */}
+        <div className="flex w-full flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            aria-pressed={animPos}
+            onClick={() =>
+              onChange({
+                animateToPos: !item.animateToPos,
+                animFrom: item.animFrom ?? 'origin',
+                motion: 'static',
+                speedColsPerSec: item.animateToPos ? item.speedColsPerSec : 30,
+              })
+            }
+            className={`inline-flex min-h-[36px] cursor-pointer items-center whitespace-nowrap rounded-md border px-3 text-xs font-semibold transition-colors ${
+              animPos
+                ? 'border-amber-600 bg-amber-600 text-white'
+                : 'border-neutral-300 bg-white text-neutral-700 hover:bg-neutral-100'
+            }`}
+          >
+            Animación hasta posición
+          </button>
+          {animPos && (
+            <div className="inline-flex rounded-md bg-neutral-200/70 p-0.5">
+              {(
+                [
+                  { val: 'left', label: 'Sale de la izquierda' },
+                  { val: 'origin', label: 'Desde su sitio' },
+                  { val: 'right', label: 'Sale de la derecha' },
+                ] as const
+              ).map((o) => (
+                <button
+                  key={o.val}
+                  type="button"
+                  onClick={() => onChange({ animFrom: o.val })}
+                  className={`min-h-[32px] cursor-pointer whitespace-nowrap rounded px-2.5 py-1 text-xs font-medium transition-colors ${
+                    (item.animFrom ?? 'origin') === o.val
+                      ? 'bg-white text-neutral-900 shadow-sm'
+                      : 'text-neutral-600 hover:text-neutral-900'
+                  }`}
+                >
+                  {o.label}
+                </button>
+              ))}
+            </div>
+          )}
+          <span className="text-neutral-500">Posición:</span>
+          <input
+            type="range"
+            min={-100}
+            max={100}
+            step={1}
+            value={item.offsetCols}
+            onChange={(e) => onChange({ offsetCols: Number(e.target.value) })}
+            aria-label="Posición del texto"
+            className="w-40 cursor-pointer accent-amber-600"
+          />
+          <span className="font-mono-tabular w-10 text-neutral-700">{item.offsetCols}</span>
+        </div>
+
         {/* Motion toggle + Speed */}
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="inline-flex rounded-md bg-neutral-200/70 p-0.5">
@@ -1490,13 +1623,13 @@ function ItemRowEditor({
             ))}
           </div>
 
-          {isMoving && (
+          {(isMoving || animPos) && (
             <div className="flex items-center gap-1.5">
               <span className="text-neutral-500">Velocidad:</span>
               <input
                 type="range"
                 min={4}
-                max={30}
+                max={animPos ? 100 : 30}
                 step={1}
                 value={item.speedColsPerSec}
                 onChange={(e) =>
@@ -1520,6 +1653,7 @@ export default function App() {
   const [system, setSystem] = useState<BoardSystem>('madrid');
   const [adifStyle, setAdifStyle] = useState<AdifStyle>('classic');
   const [madridStyle, setMadridStyle] = useState<MadridStyle>('station');
+  const [valenciaStyle, setValenciaStyle] = useState<ValenciaStyle>('station');
   const [mode, setMode] = useState<WorkspaceMode>('simple');
 
   // Tutorial guiado: guarda lo que el usuario tenía abierto para dejarlo igual al salir
@@ -1605,6 +1739,12 @@ export default function App() {
   const [valenciaElapsedSec, setValenciaElapsedSec] = useState(0);
   const [valenciaPlaying, setValenciaPlaying] = useState(true);
   const [valenciaWithFrame, setValenciaWithFrame] = useState(true);
+
+  // Metrovalencia Coche (Matrícula) indicator state
+  const [valenciaCocheConfig, setValenciaCocheConfig] =
+    useState<MetrovalenciaCocheConfig>(createDefaultValenciaCocheConfig);
+  const [valenciaCocheElapsedSec, setValenciaCocheElapsedSec] = useState(0);
+  const [valenciaCochePlaying, setValenciaCochePlaying] = useState(true);
 
   // Atocha Cercanías platform indicator state
   const [atochaConfig, setAtochaConfig] = useState<AtochaCercaniasConfig>(
@@ -1724,6 +1864,8 @@ export default function App() {
       offsetCols: it.offsetCols,
       motion: it.motion,
       speedColsPerSec: it.speedColsPerSec,
+      animateToPos: it.animateToPos,
+      animFrom: it.animFrom,
     }));
     return composeLedLayersMatrix({
       layers,
@@ -1742,6 +1884,8 @@ export default function App() {
       offsetCols: it.offsetCols,
       motion: it.motion,
       speedColsPerSec: it.speedColsPerSec,
+      animateToPos: it.animateToPos,
+      animFrom: it.animFrom,
     }));
     const scrollDur = getLayersScrollDurationSec({
       layers,
@@ -1975,6 +2119,11 @@ export default function App() {
     madridStationCycleDurationSec,
   ]);
 
+  const isCocheVideo = system === 'valencia' && valenciaStyle === 'coche-video';
+  const isValenciaCoche =
+    (system === 'valencia' && valenciaStyle === 'coche') ||
+    (system === 'led' && mode === 'coche');
+
   const valenciaCycleDurationSec = useMemo(
     () => getMetrovalenciaCycleDurationSec(valenciaConfig),
     [valenciaConfig]
@@ -1986,9 +2135,14 @@ export default function App() {
     valenciaConfig.animateNotice ||
     valenciaConfig.rows.some((r) => r.isArriving);
 
-  // Live playback timer for Metrovalencia mode
+  // Live playback timer for Metrovalencia station mode
   useEffect(() => {
-    if (system !== 'valencia' || !valenciaPlaying || !valenciaIsDynamic) {
+    if (
+      system !== 'valencia' ||
+      valenciaStyle !== 'station' ||
+      !valenciaPlaying ||
+      !valenciaIsDynamic
+    ) {
       return;
     }
     let lastNow = performance.now();
@@ -2001,7 +2155,36 @@ export default function App() {
       );
     }, 33);
     return () => window.clearInterval(timer);
-  }, [system, valenciaPlaying, valenciaIsDynamic, valenciaCycleDurationSec]);
+  }, [system, valenciaStyle, valenciaPlaying, valenciaIsDynamic, valenciaCycleDurationSec]);
+
+  const valenciaCocheCycleDurationSec = useMemo(
+    () => getMetrovalenciaCocheCycleDurationSec(valenciaCocheConfig),
+    [valenciaCocheConfig]
+  );
+
+  const valenciaCocheIsDynamic = valenciaCocheConfig.animateScroll;
+
+  // Live playback timer for Metrovalencia Coche (Matrícula) mode
+  useEffect(() => {
+    if (!isValenciaCoche || !valenciaCochePlaying || !valenciaCocheIsDynamic) {
+      return;
+    }
+    let lastNow = performance.now();
+    const timer = window.setInterval(() => {
+      const now = performance.now();
+      const dt = (now - lastNow) / 1000;
+      lastNow = now;
+      setValenciaCocheElapsedSec(
+        (prev) => (prev + dt) % Math.max(1, valenciaCocheCycleDurationSec)
+      );
+    }, 33);
+    return () => window.clearInterval(timer);
+  }, [
+    isValenciaCoche,
+    valenciaCochePlaying,
+    valenciaCocheIsDynamic,
+    valenciaCocheCycleDurationSec,
+  ]);
 
   // Live playback timer for Simple mode when dynamic
   useEffect(() => {
@@ -2100,7 +2283,10 @@ export default function App() {
           autoExpand: false,
         });
       }
-      const layers = sceneToRenderLayers(seg.scene, videoEval.localElapsedSec);
+      const layers = sceneToRenderLayers(seg.scene, videoEval.localElapsedSec).map((l) => ({
+        ...l,
+        settled: !videoPlaying && Boolean(l.animateToPos),
+      }));
       return composeLedLayersMatrix({
         layers,
         uppercase,
@@ -2138,6 +2324,8 @@ export default function App() {
       offsetCols: it.offsetCols,
       motion: it.motion,
       speedColsPerSec: it.speedColsPerSec,
+      animateToPos: it.animateToPos,
+      animFrom: it.animFrom,
     }));
 
     return composeLedLayersMatrix({
@@ -2153,6 +2341,7 @@ export default function App() {
   }, [
     mode,
     videoEval,
+    videoPlaying,
     videoCols,
     activeBatchItem,
     globalArrowPlacement,
@@ -2200,6 +2389,8 @@ export default function App() {
       offsetCols: it.offsetCols,
       motion: 'static' as const,
       speedColsPerSec: it.speedColsPerSec,
+      animateToPos: it.animateToPos,
+      animFrom: it.animFrom,
     }));
     return composeLedLayersMatrix({
       layers,
@@ -2252,6 +2443,18 @@ export default function App() {
 
   const handleDownloadPng = async () => {
     setActionError(null);
+    if (isValenciaCoche) {
+      const blob = await exportMetrovalenciaCocheToPngBlob(
+        valenciaCocheConfig,
+        valenciaCocheElapsedSec
+      );
+      if (!blob) return;
+      const slug = makeSlug(
+        `${valenciaCocheConfig.lineNumber}-${valenciaCocheConfig.destination || 'matricula'}`
+      );
+      triggerDownload(blob, `metrovalencia-coche-${slug}.png`);
+      return;
+    }
     if (system === 'valencia') {
       const blob = await exportMetrovalenciaToPngBlob(
         valenciaConfig,
@@ -2329,28 +2532,32 @@ export default function App() {
   const handleCopyPng = async () => {
     setActionError(null);
     try {
-      const blob =
-        system === 'valencia'
-          ? await exportMetrovalenciaToPngBlob(valenciaConfig, valenciaElapsedSec)
-          : system === 'atocha'
-          ? await exportAtochaCercaniasToPngBlob(atochaConfig, atochaElapsedSec)
-          : system === 'adif'
-          ? adifStyle === 'classic'
-            ? await exportAdifYellowBoardToPngBlob(
-                adifYellowConfig,
-                adifYellowElapsedSec
-              )
-            : await exportAdifBoardToPngBlob(adifConfig, adifElapsedSec)
-          : system === 'renfe'
-          ? await exportRenfeMdToPngBlob(renfeConfig, renfeElapsedSec)
-          : system === 'madrid'
-          ? madridStyle === 'station'
-            ? await exportMetroMadridStationToPngBlob(
-                madridStationConfig,
-                madridStationElapsedSec
-              )
-            : await exportMetroMadridToPngBlob(madridConfig, madridElapsedSec)
-          : await exportMatrixToPngBlob(staticPngMatrix.grid, theme, true);
+      const blob = isValenciaCoche
+        ? await exportMetrovalenciaCocheToPngBlob(
+            valenciaCocheConfig,
+            valenciaCocheElapsedSec
+          )
+        : system === 'valencia'
+        ? await exportMetrovalenciaToPngBlob(valenciaConfig, valenciaElapsedSec)
+        : system === 'atocha'
+        ? await exportAtochaCercaniasToPngBlob(atochaConfig, atochaElapsedSec)
+        : system === 'adif'
+        ? adifStyle === 'classic'
+          ? await exportAdifYellowBoardToPngBlob(
+              adifYellowConfig,
+              adifYellowElapsedSec
+            )
+          : await exportAdifBoardToPngBlob(adifConfig, adifElapsedSec)
+        : system === 'renfe'
+        ? await exportRenfeMdToPngBlob(renfeConfig, renfeElapsedSec)
+        : system === 'madrid'
+        ? madridStyle === 'station'
+          ? await exportMetroMadridStationToPngBlob(
+              madridStationConfig,
+              madridStationElapsedSec
+            )
+          : await exportMetroMadridToPngBlob(madridConfig, madridElapsedSec)
+        : await exportMatrixToPngBlob(staticPngMatrix.grid, theme, true);
       if (!blob || !navigator.clipboard || typeof ClipboardItem === 'undefined') {
         setActionError('Tu navegador no permite copiar imágenes. Usa Descargar PNG.');
         return;
@@ -2364,6 +2571,26 @@ export default function App() {
   };
 
   const generateCurrentVideo = async (): Promise<PreviewVideoState> => {
+    if (isValenciaCoche) {
+      const result = await exportMetrovalenciaCocheToMp4({
+        config: valenciaCocheConfig,
+        loops: videoLoops,
+        fps: 30,
+        onProgress: (pct) => setMp4Progress(pct),
+      });
+      const url = URL.createObjectURL(result.blob);
+      const slug = makeSlug(
+        `${valenciaCocheConfig.lineNumber}-${valenciaCocheConfig.destination || 'matricula'}`
+      );
+      return {
+        url,
+        blob: result.blob,
+        filename: `metrovalencia-coche-${slug}.${result.extension}`,
+        extension: result.extension,
+        durationSec: result.durationSec,
+      };
+    }
+
     if (system === 'valencia') {
       const result = await exportMetrovalenciaToMp4({
         config: valenciaConfig,
@@ -2745,6 +2972,15 @@ export default function App() {
           : sc
       )
     );
+    // Al mover la posición o tocar la animación, enseña la posición final de esa pantalla
+    if ('offsetCols' in patch || 'animateToPos' in patch) {
+      const idx = scenes.findIndex((sc) => sc.id === sceneId);
+      const seg = videoTimeline.segments[idx];
+      if (seg) {
+        setVideoPlaying(false);
+        setVideoElapsedSec(Math.max(seg.startSec, seg.endSec - 0.05));
+      }
+    }
   };
 
   const handleDeleteSceneItem = (sceneId: string, itemId: string) => {
@@ -2958,6 +3194,12 @@ export default function App() {
     });
   };
 
+  const handleUpdateValenciaCocheConfig = (
+    patch: Partial<MetrovalenciaCocheConfig>
+  ) => {
+    setValenciaCocheConfig((prev) => ({ ...prev, ...patch }));
+  };
+
   const handleUpdateMadridStationConfig = (
     patch: Partial<MetroMadridStationConfig>
   ) => {
@@ -2965,6 +3207,14 @@ export default function App() {
   };
 
   const handleReset = () => {
+    if (isValenciaCoche) {
+      setValenciaCocheConfig(createDefaultValenciaCocheConfig());
+      setValenciaCocheElapsedSec(0);
+      setValenciaCochePlaying(true);
+      setValenciaWithFrame(true);
+      setActionError(null);
+      return;
+    }
     if (system === 'valencia') {
       setValenciaConfig(createDefaultValenciaConfig());
       setValenciaElapsedSec(0);
@@ -3035,7 +3285,8 @@ export default function App() {
   };
 
   const showTimelineScrubber =
-    (system === 'valencia' && valenciaIsDynamic) ||
+    (isValenciaCoche && valenciaCocheIsDynamic) ||
+    (system === 'valencia' && valenciaStyle === 'station' && valenciaIsDynamic) ||
     (system === 'atocha' && atochaIsDynamic) ||
     (system === 'adif' &&
       ((adifStyle === 'classic' && adifYellowIsDynamic) ||
@@ -3081,6 +3332,7 @@ export default function App() {
         <div className="mx-auto flex max-w-[1200px] items-center justify-between gap-6 px-4 py-3.5 sm:px-6">
           <a
             href="#top"
+            data-tour="logo"
             onClick={(e) => {
               e.preventDefault();
               setInicio(true);
@@ -3090,78 +3342,6 @@ export default function App() {
             MetroLED
           </a>
 
-          <nav
-            data-tour="sistemas"
-            aria-label="Tipo de indicador"
-            className="flex items-center gap-4 sm:gap-6 text-sm font-medium overflow-x-auto"
-          >
-            <button
-              type="button"
-              onClick={() => setSystem('adif')}
-              className={`cursor-pointer py-1 transition-colors whitespace-nowrap shrink-0 underline-offset-8 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 ${
-                system === 'adif'
-                  ? 'text-neutral-950 font-semibold underline decoration-2 decoration-[#1D5C34]'
-                  : 'text-neutral-500 hover:text-neutral-900'
-              }`}
-            >
-              Salidas Adif
-            </button>
-            <button
-              type="button"
-              onClick={() => setSystem('atocha')}
-              className={`cursor-pointer py-1 transition-colors whitespace-nowrap shrink-0 underline-offset-8 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 ${
-                system === 'atocha'
-                  ? 'text-neutral-950 font-semibold underline decoration-2 decoration-[#E21A22]'
-                  : 'text-neutral-500 hover:text-neutral-900'
-              }`}
-            >
-              Andén Atocha
-            </button>
-            <button
-              type="button"
-              onClick={() => setSystem('renfe')}
-              className={`cursor-pointer py-1 transition-colors whitespace-nowrap shrink-0 underline-offset-8 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 ${
-                system === 'renfe'
-                  ? 'text-neutral-950 font-semibold underline decoration-2 decoration-[#7E0063]'
-                  : 'text-neutral-500 hover:text-neutral-900'
-              }`}
-            >
-              Renfe MD
-            </button>
-            <button
-              type="button"
-              onClick={() => setSystem('madrid')}
-              className={`cursor-pointer py-1 transition-colors whitespace-nowrap shrink-0 underline-offset-8 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 ${
-                system === 'madrid'
-                  ? 'text-neutral-950 font-semibold underline decoration-2 decoration-[#E1251B]'
-                  : 'text-neutral-500 hover:text-neutral-900'
-              }`}
-            >
-              Metro Madrid
-            </button>
-            <button
-              type="button"
-              onClick={() => setSystem('valencia')}
-              className={`cursor-pointer py-1 transition-colors whitespace-nowrap shrink-0 underline-offset-8 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 ${
-                system === 'valencia'
-                  ? 'text-neutral-950 font-semibold underline decoration-2 decoration-[#E68A1E]'
-                  : 'text-neutral-500 hover:text-neutral-900'
-              }`}
-            >
-              Metrovalencia
-            </button>
-            <button
-              type="button"
-              onClick={() => setSystem('led')}
-              className={`cursor-pointer py-1 transition-colors whitespace-nowrap shrink-0 underline-offset-8 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 ${
-                system === 'led'
-                  ? 'text-neutral-950 font-semibold underline decoration-2 decoration-amber-600'
-                  : 'text-neutral-500 hover:text-neutral-900'
-              }`}
-            >
-              Metrovalencia tren
-            </button>
-          </nav>
 
           <div className="flex items-center gap-2 shrink-0">
             <button
@@ -3185,7 +3365,16 @@ export default function App() {
               <span className="hidden sm:inline">Tutorial</span>
             </button>
             <div data-tour="descargar" className="shrink-0">
-            {system === 'valencia' || system === 'atocha' || system === 'madrid' ? (
+            {isCocheVideo ? null : isValenciaCoche ? (
+                <button
+                  type="button"
+                  onClick={handleDownloadPng}
+                  className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-neutral-800 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600"
+                >
+                  <Download className="h-4 w-4" aria-hidden="true" />
+                  <span>Descargar PNG</span>
+                </button>
+            ) : system === 'valencia' || system === 'atocha' || system === 'madrid' ? (
               <button
                 type="button"
                 onClick={handleDownloadMp4}
@@ -3252,7 +3441,13 @@ export default function App() {
         <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-neutral-900 sm:text-3xl text-balance">
-              {system === 'valencia'
+              {isCocheVideo
+                ? 'Vídeo por pantallas · Coche Metrovalencia'
+                : isValenciaCoche
+                ? valenciaCocheConfig.part === 'foco-reducido'
+                  ? 'Coche · Foco reducido Metrovalencia'
+                  : 'Coche · Matrícula Metrovalencia'
+                : system === 'valencia'
                 ? 'Teleindicador de estación · Metrovalencia'
                 : system === 'atocha'
                 ? 'Indicador de Estación de Atocha · Cercanías'
@@ -3269,7 +3464,13 @@ export default function App() {
                 : 'Teleindicador Metrovalencia tren'}
             </h1>
             <p className="mt-1 text-sm text-neutral-600 sm:text-base">
-              {system === 'valencia'
+              {isCocheVideo
+                ? 'Crea varias pantallas del coche, haz que entren deslizándose y descarga el vídeo.'
+                : isValenciaCoche
+                ? valenciaCocheConfig.part === 'foco-reducido'
+                  ? 'Categoría Coche · Foco reducido: extremos izquierdo y derecho con LEDs rojos presentes pero sin brillar.'
+                  : 'Categoría Coche: configura la matrícula (línea y destino) en LED ámbar con los bloques rojos en los extremos izquierdo y derecho.'
+                : system === 'valencia'
                 ? 'Edita el reloj LED rojo, el bloque de minutos (parpadea al llegar el tren), la línea y destino ámbar y el aviso inferior.'
                 : system === 'atocha'
                 ? 'Edita la vía, el destino y los minutos en LED verde, y el aviso inferior desplazable en LED ámbar.'
@@ -3358,12 +3559,78 @@ export default function App() {
               </div>
             )}
 
+            {system === 'valencia' && (
+              <div
+                role="tablist"
+                aria-label="Categoría de Metrovalencia"
+                className="inline-flex rounded-lg border border-neutral-200 bg-white p-1"
+              >
+                <button
+                  role="tab"
+                  aria-selected={valenciaStyle === 'station'}
+                  type="button"
+                  onClick={() => setValenciaStyle('station')}
+                  className={`min-h-[38px] cursor-pointer rounded-md px-3.5 py-1.5 text-sm font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-amber-600 ${
+                    valenciaStyle === 'station'
+                      ? 'bg-neutral-900 text-white'
+                      : 'text-neutral-600 hover:text-neutral-900'
+                  }`}
+                >
+                  Estación
+                </button>
+                <button
+                  role="tab"
+                  aria-selected={valenciaStyle === 'coche'}
+                  type="button"
+                  onClick={() => setValenciaStyle('coche')}
+                  className={`min-h-[38px] cursor-pointer rounded-md px-3.5 py-1.5 text-sm font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-amber-600 ${
+                    valenciaStyle === 'coche'
+                      ? 'bg-neutral-900 text-white'
+                      : 'text-neutral-600 hover:text-neutral-900'
+                  }`}
+                >
+                  Coche
+                </button>
+                <button
+                  role="tab"
+                  aria-selected={valenciaStyle === 'coche-video'}
+                  type="button"
+                  onClick={() => setValenciaStyle('coche-video')}
+                  className={`min-h-[38px] cursor-pointer rounded-md px-3.5 py-1.5 text-sm font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-amber-600 ${
+                    valenciaStyle === 'coche-video'
+                      ? 'bg-neutral-900 text-white'
+                      : 'text-neutral-600 hover:text-neutral-900'
+                  }`}
+                >
+                  Vídeo por pantallas
+                </button>
+                <button
+                  role="tab"
+                  aria-selected={false}
+                  type="button"
+                  onClick={() => setSystem('led')}
+                  className="min-h-[38px] cursor-pointer rounded-md px-3.5 py-1.5 text-sm font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-amber-600 text-neutral-600 hover:text-neutral-900"
+                >
+                  Tren
+                </button>
+              </div>
+            )}
+
             {system === 'led' && (
               <div
                 role="tablist"
                 aria-label="Modo de trabajo"
                 className="inline-flex rounded-lg border border-neutral-200 bg-white p-1"
               >
+                <button
+                  role="tab"
+                  aria-selected={false}
+                  type="button"
+                  onClick={() => { setSystem('valencia'); setValenciaStyle('station'); }}
+                  className="min-h-[38px] cursor-pointer rounded-md px-3.5 py-1.5 text-sm font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-amber-600 text-neutral-600 hover:text-neutral-900"
+                >
+                  ← Estación
+                </button>
                 <button
                   role="tab"
                   aria-selected={mode === 'simple'}
@@ -3403,6 +3670,19 @@ export default function App() {
                 >
                   Varios (ZIP)
                 </button>
+                <button
+                  role="tab"
+                  aria-selected={mode === 'coche'}
+                  type="button"
+                  onClick={() => setMode('coche')}
+                  className={`min-h-[38px] cursor-pointer rounded-md px-3.5 py-1.5 text-sm font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-amber-600 ${
+                    mode === 'coche'
+                      ? 'bg-neutral-900 text-white'
+                      : 'text-neutral-600 hover:text-neutral-900'
+                  }`}
+                >
+                  Coche
+                </button>
               </div>
             )}
 
@@ -3417,6 +3697,9 @@ export default function App() {
           </div>
         </div>
 
+        {isCocheVideo && <CocheVideo conMarco={valenciaWithFrame} />}
+        {!isCocheVideo && (
+        <>
         {/* Hero Preview Stage */}
         <section
           data-tour="vista-previa"
@@ -3428,7 +3711,14 @@ export default function App() {
           }`}
         >
           <div className="mx-auto w-full">
-            {system === 'valencia' ? (
+            {isValenciaCoche ? (
+              <MetrovalenciaCocheCanvas
+                config={valenciaCocheConfig}
+                elapsedSec={valenciaCocheElapsedSec}
+                withFrame={valenciaWithFrame}
+                className="w-full max-w-[960px] mx-auto"
+              />
+            ) : system === 'valencia' ? (
               <MetrovalenciaCanvas
                 config={valenciaConfig}
                 elapsedSec={valenciaElapsedSec}
@@ -3505,7 +3795,9 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() =>
-                        system === 'valencia'
+                        isValenciaCoche
+                          ? setValenciaCochePlaying((prev) => !prev)
+                          : system === 'valencia'
                           ? setValenciaPlaying((prev) => !prev)
                           : system === 'atocha'
                           ? setAtochaPlaying((prev) => !prev)
@@ -3529,7 +3821,9 @@ export default function App() {
                           : 'border-neutral-200 bg-neutral-50 text-neutral-800 hover:bg-neutral-100'
                       }`}
                     >
-                      {(system === 'valencia'
+                      {(isValenciaCoche
+                        ? valenciaCochePlaying
+                        : system === 'valencia'
                         ? valenciaPlaying
                         : system === 'atocha'
                         ? atochaPlaying
@@ -3561,7 +3855,9 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() =>
-                        system === 'valencia'
+                        isValenciaCoche
+                          ? setValenciaCocheElapsedSec(0)
+                          : system === 'valencia'
                           ? setValenciaElapsedSec(0)
                           : system === 'atocha'
                           ? setAtochaElapsedSec(0)
@@ -3606,7 +3902,9 @@ export default function App() {
                       darkStage ? 'text-neutral-400' : 'text-neutral-500'
                     }`}
                   >
-                    {system === 'valencia'
+                    {isValenciaCoche
+                      ? `${valenciaCocheElapsedSec.toFixed(1)}s / ${valenciaCocheCycleDurationSec.toFixed(1)}s`
+                      : system === 'valencia'
                       ? `${valenciaElapsedSec.toFixed(1)}s / ${valenciaCycleDurationSec.toFixed(1)}s`
                       : system === 'atocha'
                       ? `${atochaElapsedSec.toFixed(1)}s / ${atochaCycleDurationSec.toFixed(1)}s`
@@ -3685,7 +3983,9 @@ export default function App() {
                   aria-label="Posición del vídeo"
                   min={0}
                   max={
-                    system === 'valencia'
+                    isValenciaCoche
+                      ? Math.max(0.1, valenciaCocheCycleDurationSec)
+                      : system === 'valencia'
                       ? Math.max(0.1, valenciaCycleDurationSec)
                       : system === 'atocha'
                       ? Math.max(0.1, atochaCycleDurationSec)
@@ -3705,7 +4005,9 @@ export default function App() {
                   }
                   step={0.05}
                   value={
-                    system === 'valencia'
+                    isValenciaCoche
+                      ? valenciaCocheElapsedSec
+                      : system === 'valencia'
                       ? valenciaElapsedSec
                       : system === 'atocha'
                       ? atochaElapsedSec
@@ -3725,7 +4027,10 @@ export default function App() {
                   }
                   onChange={(e) => {
                     const val = Number(e.target.value);
-                    if (system === 'valencia') {
+                    if (isValenciaCoche) {
+                      setValenciaCochePlaying(false);
+                      setValenciaCocheElapsedSec(val);
+                    } else if (system === 'valencia') {
                       setValenciaPlaying(false);
                       setValenciaElapsedSec(val);
                     } else if (system === 'atocha') {
@@ -3776,7 +4081,27 @@ export default function App() {
                 darkStage ? 'text-neutral-400' : 'text-neutral-600'
               }`}
             >
-              {system === 'valencia' ? (
+              {isValenciaCoche ? (
+                <>
+                  <span>
+                    {valenciaCocheConfig.part === 'foco-reducido'
+                      ? 'Metrovalencia · Coche · Foco reducido'
+                      : 'Metrovalencia · Coche · Matrícula'}
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span className="font-mono-tabular">156 × 15 LEDs</span>
+                  <span aria-hidden="true">·</span>
+                  <span>
+                    {valenciaCocheConfig.part === 'foco-reducido'
+                      ? `Rojos sin brillo (${valenciaCocheConfig.redSideCols} cols)`
+                      : valenciaCocheConfig.redSidesMode === 'off'
+                      ? 'Sin laterales rojos'
+                      : valenciaCocheConfig.redSidesMode === 'matte'
+                      ? `Rojos sin brillo (${valenciaCocheConfig.redSideCols} cols)`
+                      : `Laterales rojos (${valenciaCocheConfig.redSideCols} cols)`}
+                  </span>
+                </>
+              ) : system === 'valencia' ? (
                 <>
                   <span>Metrovalencia · FGV</span>
                   <span aria-hidden="true">·</span>
@@ -3869,7 +4194,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() =>
-                  system === 'valencia'
+                  isValenciaCoche || system === 'valencia'
                     ? setValenciaWithFrame((prev) => !prev)
                     : system === 'atocha'
                     ? setAtochaWithFrame((prev) => !prev)
@@ -3884,7 +4209,7 @@ export default function App() {
                 className={`inline-flex min-h-[40px] cursor-pointer items-center rounded-lg border px-3.5 py-2 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
                   darkStage
                     ? 'border-neutral-700 bg-neutral-900 text-neutral-200 hover:bg-neutral-800'
-                    : (system === 'valencia'
+                    : (isValenciaCoche || system === 'valencia'
                         ? valenciaWithFrame
                         : system === 'atocha'
                         ? atochaWithFrame
@@ -3899,7 +4224,7 @@ export default function App() {
                     : 'border-neutral-200 bg-neutral-50 text-neutral-700 hover:bg-neutral-100'
                 }`}
               >
-                {(system === 'valencia'
+                {(isValenciaCoche || system === 'valencia'
                   ? valenciaWithFrame
                   : system === 'atocha'
                   ? atochaWithFrame
@@ -3961,6 +4286,8 @@ export default function App() {
                 <span>PNG</span>
               </button>
 
+              {!isValenciaCoche && (
+              <>
               <button
                 type="button"
                 onClick={handlePreviewVideo}
@@ -3994,6 +4321,8 @@ export default function App() {
                   {mp4Progress !== null ? `MP4 ${mp4Progress}%` : 'Descargar MP4'}
                 </span>
               </button>
+              </>
+              )}
 
               <button
                 type="button"
@@ -6425,8 +6754,312 @@ export default function App() {
             </div>
           )}
 
+          {/* METROVALENCIA COCHE (MATRÍCULA / FOCO REDUCIDO) WORKSPACE */}
+          {isValenciaCoche && (
+            <div className="space-y-6">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="inline-flex items-center rounded bg-neutral-900 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-white">
+                      Coche
+                    </span>
+                    <h2 className="text-base font-semibold text-neutral-900">
+                      {valenciaCocheConfig.part === 'foco-reducido'
+                        ? 'Foco reducido'
+                        : 'Matrícula'}
+                    </h2>
+                  </div>
+                  <p className="text-xs text-neutral-500 mt-0.5">
+                    {valenciaCocheConfig.part === 'foco-reducido'
+                      ? 'Los bloques rojos de la izquierda del todo y derecha del todo están presentes pero sin brillar.'
+                      : 'Teleindicador frontal del coche en LED ámbar con bloques rojos a la izquierda del todo y a la derecha del todo.'}
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <div
+                    role="tablist"
+                    aria-label="Partes de Coche"
+                    className="inline-flex rounded-lg border border-neutral-200 bg-neutral-100 p-1"
+                  >
+                    {(
+                      [
+                        { id: 'matricula', label: 'Matrícula' },
+                        { id: 'foco-reducido', label: 'Foco reducido' },
+                      ] as { id: ValenciaCochePart; label: string }[]
+                    ).map((partOpt) => {
+                      const active =
+                        (valenciaCocheConfig.part ?? 'matricula') === partOpt.id;
+                      return (
+                        <button
+                          key={partOpt.id}
+                          role="tab"
+                          aria-selected={active}
+                          type="button"
+                          onClick={() =>
+                            handleUpdateValenciaCocheConfig({ part: partOpt.id })
+                          }
+                          className={`min-h-[34px] cursor-pointer rounded-md px-3 py-1 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                            active
+                              ? 'bg-white text-neutral-900 shadow-sm'
+                              : 'text-neutral-600 hover:text-neutral-900'
+                          }`}
+                        >
+                          {partOpt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-xs text-neutral-500 mr-1">Ejemplos:</span>
+                {VALENCIA_COCHE_PRESETS.map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => {
+                      setValenciaCocheConfig({
+                        ...preset.config,
+                        part: valenciaCocheConfig.part ?? 'matricula',
+                        centerIntensity: valenciaCocheConfig.centerIntensity ?? 'normal',
+                      });
+                      setValenciaCocheElapsedSec(0);
+                    }}
+                    className="cursor-pointer rounded-md border border-neutral-200 bg-neutral-50 px-2.5 py-1.5 text-xs font-medium text-neutral-700 transition-colors hover:border-neutral-400 hover:bg-neutral-100 whitespace-nowrap shrink-0"
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="rounded-lg border border-neutral-200 bg-neutral-50/70 p-4 space-y-4">
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-neutral-500">
+                  {valenciaCocheConfig.part === 'foco-reducido'
+                    ? 'Datos en foco reducido'
+                    : 'Datos de la matrícula'}
+                </h3>
+
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-12">
+                  <div className="sm:col-span-3">
+                    <label
+                      htmlFor="vc-line"
+                      className="block text-xs font-medium text-neutral-700 mb-1.5"
+                    >
+                      Línea
+                    </label>
+                    <input
+                      id="vc-line"
+                      type="text"
+                      value={valenciaCocheConfig.lineNumber}
+                      onChange={(e) =>
+                        handleUpdateValenciaCocheConfig({
+                          lineNumber: e.target.value,
+                        })
+                      }
+                      placeholder="3"
+                      className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm font-medium text-neutral-900 focus:border-amber-600 focus:outline-none font-mono-tabular"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-9">
+                    <label
+                      htmlFor="vc-dest"
+                      className="block text-xs font-medium text-neutral-700 mb-1.5"
+                    >
+                      Matrícula / Destino
+                    </label>
+                    <input
+                      id="vc-dest"
+                      type="text"
+                      value={valenciaCocheConfig.destination}
+                      onChange={(e) =>
+                        handleUpdateValenciaCocheConfig({
+                          destination: e.target.value,
+                        })
+                      }
+                      placeholder="MACHADO"
+                      className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm font-medium text-neutral-900 focus:border-amber-600 focus:outline-none"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="rounded-lg border border-neutral-200 bg-neutral-50/70 p-4 space-y-4">
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-neutral-500">
+                  {valenciaCocheConfig.part === 'foco-reducido'
+                    ? 'Foco reducido: rojos sin brillo y movimiento'
+                    : 'Laterales rojos y movimiento'}
+                </h3>
+
+                <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                  <div className="space-y-3">
+                    {valenciaCocheConfig.part === 'foco-reducido' ? (
+                      <div>
+                        <span className="block text-xs font-medium text-neutral-700 mb-1.5">
+                          Texto central (ámbar)
+                        </span>
+                        <div className="inline-flex w-full rounded-md border border-neutral-200 bg-white p-0.5">
+                          {(
+                            [
+                              { id: 'normal', label: 'Normal' },
+                              { id: 'dim', label: 'Atenuado' },
+                              { id: 'off', label: 'Apagado' },
+                            ] as { id: ValenciaCenterIntensity; label: string }[]
+                          ).map((opt) => (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() =>
+                                handleUpdateValenciaCocheConfig({
+                                  centerIntensity: opt.id,
+                                })
+                              }
+                              className={`flex-1 cursor-pointer rounded px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                                (valenciaCocheConfig.centerIntensity ?? 'normal') ===
+                                opt.id
+                                  ? 'bg-neutral-900 text-white'
+                                  : 'text-neutral-600 hover:text-neutral-900'
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
+                        </div>
+                        <p className="mt-1.5 text-[11px] text-neutral-500">
+                          En foco reducido los extremos rojos permanecen en rojo mate sin brillar.
+                        </p>
+                      </div>
+                    ) : (
+                      <div>
+                        <span className="block text-xs font-medium text-neutral-700 mb-1.5">
+                          Bloques rojos (izquierda y derecha del todo)
+                        </span>
+                        <div className="inline-flex w-full flex-wrap rounded-md border border-neutral-200 bg-white p-0.5 gap-0.5">
+                          {(
+                            [
+                              { id: 'photo', label: 'Foto (tenue)' },
+                              { id: 'matte', label: 'Sin brillo' },
+                              { id: 'bright', label: 'Intenso' },
+                              { id: 'off', label: 'Sin rojo' },
+                            ] as { id: ValenciaRedSideMode; label: string }[]
+                          ).map((opt) => (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() =>
+                                handleUpdateValenciaCocheConfig({
+                                  redSidesMode: opt.id,
+                                })
+                              }
+                              className={`flex-1 cursor-pointer rounded px-2 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                                valenciaCocheConfig.redSidesMode === opt.id
+                                  ? 'bg-neutral-900 text-white'
+                                  : 'text-neutral-600 hover:text-neutral-900'
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {(valenciaCocheConfig.part === 'foco-reducido' ||
+                      valenciaCocheConfig.redSidesMode !== 'off') && (
+                      <div className="flex items-center gap-3 text-xs text-neutral-700">
+                        <label htmlFor="vc-red-cols" className="font-medium whitespace-nowrap">
+                          Ancho lateral rojo
+                        </label>
+                        <input
+                          id="vc-red-cols"
+                          type="range"
+                          min={6}
+                          max={18}
+                          step={1}
+                          value={valenciaCocheConfig.redSideCols}
+                          onChange={(e) =>
+                            handleUpdateValenciaCocheConfig({
+                              redSideCols: Number(e.target.value),
+                            })
+                          }
+                          className="w-32 accent-red-600 cursor-pointer"
+                        />
+                        <span className="font-mono-tabular w-14 text-neutral-600">
+                          {valenciaCocheConfig.redSideCols} cols
+                        </span>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="space-y-3">
+                    <div>
+                      <span className="block text-xs font-medium text-neutral-700 mb-1.5">
+                        Modo de visualización
+                      </span>
+                      <div className="inline-flex w-full rounded-md border border-neutral-200 bg-white p-0.5">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleUpdateValenciaCocheConfig({ animateScroll: false })
+                          }
+                          className={`flex-1 cursor-pointer rounded px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                            !valenciaCocheConfig.animateScroll
+                              ? 'bg-neutral-900 text-white'
+                              : 'text-neutral-600 hover:text-neutral-900'
+                          }`}
+                        >
+                          Fijo (foto)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleUpdateValenciaCocheConfig({ animateScroll: true })
+                          }
+                          className={`flex-1 cursor-pointer rounded px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                            valenciaCocheConfig.animateScroll
+                              ? 'bg-neutral-900 text-white'
+                              : 'text-neutral-600 hover:text-neutral-900'
+                          }`}
+                        >
+                          En movimiento
+                        </button>
+                      </div>
+                    </div>
+
+                    {valenciaCocheConfig.animateScroll && (
+                      <div className="flex items-center gap-3 text-xs text-neutral-700">
+                        <label htmlFor="vc-scroll-speed" className="font-medium whitespace-nowrap">
+                          Velocidad
+                        </label>
+                        <input
+                          id="vc-scroll-speed"
+                          type="range"
+                          min={12}
+                          max={60}
+                          step={2}
+                          value={valenciaCocheConfig.scrollSpeedColsPerSec}
+                          onChange={(e) =>
+                            handleUpdateValenciaCocheConfig({
+                              scrollSpeedColsPerSec: Number(e.target.value),
+                            })
+                          }
+                          className="w-32 accent-amber-600 cursor-pointer"
+                        />
+                        <span className="font-mono-tabular w-14 text-neutral-600">
+                          {valenciaCocheConfig.scrollSpeedColsPerSec} col/s
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* METROVALENCIA WORKSPACE */}
-          {system === 'valencia' && (
+          {system === 'valencia' && valenciaStyle === 'station' && (
             <div className="space-y-6">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
@@ -7322,7 +7955,7 @@ export default function App() {
           )}
 
           {/* Collapsible Panel Appearance & Hardware Options (LED only) */}
-          {system === 'led' && (
+          {system === 'led' && mode !== 'coche' && (
           <div data-tour="led-hardware" className="pt-4 border-t border-neutral-200">
             <button
               type="button"
@@ -7510,6 +8143,8 @@ export default function App() {
           </div>
           )}
         </section>
+        </>
+        )}
       </main>
 
       {/* Créditos */}
@@ -7625,7 +8260,14 @@ export default function App() {
           </button>
 
           <div className="w-full max-w-[1400px]">
-            {system === 'valencia' ? (
+            {isValenciaCoche ? (
+              <MetrovalenciaCocheCanvas
+                config={valenciaCocheConfig}
+                elapsedSec={valenciaCocheElapsedSec}
+                withFrame={valenciaWithFrame}
+                className="w-full max-w-[1160px] mx-auto"
+              />
+            ) : system === 'valencia' ? (
               <MetrovalenciaCanvas
                 config={valenciaConfig}
                 elapsedSec={valenciaElapsedSec}
