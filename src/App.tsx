@@ -29,6 +29,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { Inicio } from './components/Inicio';
 import { Creditos, URL_GITHUB, URL_REPO } from './components/Creditos';
 import {
   ArrowDirection,
@@ -1524,6 +1525,7 @@ export default function App() {
   // Tutorial guiado: guarda lo que el usuario tenía abierto para dejarlo igual al salir
   const [tutorialSignal, setTutorialSignal] = useState(0);
   const [verCreditos, setVerCreditos] = useState(false);
+  const [inicio, setInicio] = useState(true);
   const [temaOscuro, setTemaOscuro] = useState<boolean>(() => {
     try {
       const g = localStorage.getItem('metroled.tema');
@@ -1564,6 +1566,7 @@ export default function App() {
 
   const handleTutorialStart = useCallback(() => {
     tutorialSnapshotRef.current = tutorialStateRef.current ? { ...tutorialStateRef.current } : null;
+    setInicio(false);
   }, []);
 
   const handleTutorialAction = useCallback(
@@ -3038,6 +3041,29 @@ export default function App() {
       ((mode === 'video' && videoTimeline.totalDurationSec > 0) ||
         (mode === 'simple' && simpleHasDynamicItem)));
 
+  if (inicio) {
+    return (
+      <>
+        <Inicio
+          oscuro={temaOscuro}
+          onTema={() => setTemaOscuro((v) => !v)}
+          onTutorial={() => setTutorialSignal((n) => n + 1)}
+          onElegir={(sis) => {
+            setSystem(sis);
+            setInicio(false);
+            window.scrollTo(0, 0);
+          }}
+        />
+        <Tutorial
+          startSignal={tutorialSignal}
+          onStart={handleTutorialStart}
+          onAction={handleTutorialAction}
+          onEnd={handleTutorialEnd}
+        />
+      </>
+    );
+  }
+
   return (
     <>
     <div data-tour-root className="min-h-screen flex flex-col bg-[#F3F4F6] text-neutral-900">
@@ -3046,6 +3072,10 @@ export default function App() {
         <div className="mx-auto flex max-w-[1200px] items-center justify-between gap-6 px-4 py-3.5 sm:px-6">
           <a
             href="#top"
+            onClick={(e) => {
+              e.preventDefault();
+              setInicio(true);
+            }}
             className="text-lg font-bold tracking-tight text-neutral-900 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600"
           >
             MetroLED

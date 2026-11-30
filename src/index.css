@@ -62,7 +62,8 @@ html.dark {
 }
 
 html.dark body,
-html.dark [data-tour-root] {
+html.dark [data-tour-root],
+html.dark [data-fondo] {
   background-color: #0a0a0a;
   color: #f5f5f5;
 }
