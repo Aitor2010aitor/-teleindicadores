@@ -85,8 +85,37 @@ import {
   exportAtochaCercaniasToPngBlob,
   getAtochaCycleDurationSec,
 } from './components/AtochaCercaniasCanvas';
+import {
+  AdifYellowBoardCanvas,
+  AdifYellowBoardConfig,
+  AdifYellowTrainRow,
+  CLASSIC_OPERATOR_LABELS,
+  ClassicTrainOperator,
+  exportAdifYellowBoardToMp4,
+  exportAdifYellowBoardToPngBlob,
+  getAdifYellowCycleDurationSec,
+} from './components/AdifYellowBoardCanvas';
+import {
+  exportMetrovalenciaToMp4,
+  exportMetrovalenciaToPngBlob,
+  getMetrovalenciaCycleDurationSec,
+  MetrovalenciaCanvas,
+  MetrovalenciaConfig,
+  ValenciaTrainRow,
+} from './components/MetrovalenciaCanvas';
+import {
+  exportMetroMadridStationToMp4,
+  exportMetroMadridStationToPngBlob,
+  getMadridStationCycleDurationSec,
+  MadridLedColor,
+  MadridStationViewMode,
+  MetroMadridStationCanvas,
+  MetroMadridStationConfig,
+} from './components/MetroMadridStationCanvas';
 
-type BoardSystem = 'atocha' | 'adif' | 'renfe' | 'madrid' | 'led';
+type BoardSystem = 'valencia' | 'atocha' | 'adif' | 'renfe' | 'madrid' | 'led';
+type AdifStyle = 'classic' | 'modern';
+type MadridStyle = 'station' | 'lcd';
 type WorkspaceMode = 'simple' | 'video' | 'batch';
 type WidthPreset = 'auto' | '97' | '72' | '128';
 type BatchArrowOverride = 'inherit' | 'both' | 'none';
@@ -197,6 +226,74 @@ function createDefaultMadridConfig(): MetroMadridConfig {
     animateArrow: true,
   };
 }
+
+interface MadridStationPreset {
+  id: string;
+  label: string;
+  config: Partial<MetroMadridStationConfig>;
+}
+
+function createDefaultMadridStationConfig(): MetroMadridStationConfig {
+  return {
+    viewMode: 'cycle',
+    countdownTopLine: 'ANDEN SENTIDO',
+    destinationLine: 'CUATRO CAMINOS',
+    destinationColor: 'red',
+    countdownBottomLine: 'PROXIMO TREN EN 05 min',
+    blinkCountdownMinutes: false,
+    arrivingTopLine: 'PROXIMO TREN',
+    arrivingMiddleLine1: 'VA A EFECTUAR SU',
+    arrivingMiddleLine2: 'ENTRADA EN LA ESTACION',
+    arrivingBottomNotice: 'POR FAVOR, DEJEN SALIR ANTES DE ENTRAR',
+    animateArrivingNotice: true,
+    noticeSpeedColsPerSec: 32,
+    countdownDurationSec: 3.5,
+  };
+}
+
+const MADRID_STATION_PRESETS: MadridStationPreset[] = [
+  {
+    id: 'cuatro-caminos-ciclo',
+    label: 'Cuatro Caminos · Ciclo completo',
+    config: createDefaultMadridStationConfig(),
+  },
+  {
+    id: 'cuatro-caminos-cuenta',
+    label: 'Cuatro Caminos · 05 min (foto)',
+    config: {
+      viewMode: 'countdown',
+      countdownTopLine: 'ANDEN SENTIDO',
+      destinationLine: 'CUATRO CAMINOS',
+      destinationColor: 'red',
+      countdownBottomLine: 'PROXIMO TREN EN 05 min',
+      blinkCountdownMinutes: false,
+    },
+  },
+  {
+    id: 'tren-entrando-foto',
+    label: 'Tren entrando (foto)',
+    config: {
+      viewMode: 'arriving',
+      arrivingTopLine: 'PROXIMO TREN',
+      arrivingMiddleLine1: 'VA A EFECTUAR SU',
+      arrivingMiddleLine2: 'ENTRADA EN LA ESTACION',
+      arrivingBottomNotice: 'POR FAVOR, DEJEN SALIR ANTES DE ENTRAR',
+      animateArrivingNotice: true,
+    },
+  },
+  {
+    id: 'moncloa-l3',
+    label: 'L3 Moncloa · 02 min',
+    config: {
+      viewMode: 'cycle',
+      countdownTopLine: 'ANDEN SENTIDO',
+      destinationLine: 'MONCLOA',
+      destinationColor: 'red',
+      countdownBottomLine: 'PROXIMO TREN EN 02 min',
+      blinkCountdownMinutes: false,
+    },
+  },
+];
 
 interface RenfePreset {
   id: string;
@@ -683,6 +780,390 @@ const ATOCHA_PRESETS: AtochaPreset[] = [
   },
 ];
 
+interface AdifYellowPreset {
+  id: string;
+  label: string;
+  config: AdifYellowBoardConfig;
+}
+
+function createDefaultAdifYellowConfig(): AdifYellowBoardConfig {
+  return {
+    clockText: '09.00',
+    useLiveClock: false,
+    blinkClockDot: false,
+    boardMode: 'departures',
+    rows: [
+      {
+        id: 'yel-1',
+        time: '09.05',
+        destination: 'BARCELONA SANTS',
+        operator: 'euromed',
+        platform: '9',
+        observation: '',
+        blinkObservation: false,
+      },
+      {
+        id: 'yel-2',
+        time: '09.20',
+        destination: 'VALENCIA',
+        operator: 'media-distancia',
+        platform: '1',
+        observation: '',
+        blinkObservation: false,
+      },
+      {
+        id: 'yel-3',
+        time: '09.35',
+        destination: 'ZARAGOZA',
+        operator: 'intercity',
+        platform: '2',
+        observation: 'EST. 09.40',
+        blinkObservation: false,
+      },
+      {
+        id: 'yel-4',
+        time: '09.40',
+        destination: 'MADRID CHAMARTIN',
+        operator: 'altaria',
+        platform: '4',
+        observation: '',
+        blinkObservation: false,
+      },
+      {
+        id: 'yel-5',
+        time: '09.50',
+        destination: 'BARCELONA SANTS',
+        operator: 'talgo',
+        platform: '2',
+        observation: '',
+        blinkObservation: false,
+      },
+      {
+        id: 'yel-6',
+        time: '10.00',
+        destination: 'CARTAGENA',
+        operator: 'regional',
+        platform: '5',
+        observation: '',
+        blinkObservation: false,
+      },
+      {
+        id: 'yel-7',
+        time: '10.15',
+        destination: 'CARTAGENA',
+        operator: 'altaria',
+        platform: '2',
+        observation: '',
+        blinkObservation: false,
+      },
+      {
+        id: 'yel-8',
+        time: '10.30',
+        destination: 'LORCA SUTULLENA',
+        operator: 'cercanias',
+        platform: '1',
+        observation: '',
+        blinkObservation: false,
+      },
+    ],
+  };
+}
+
+const ADIF_YELLOW_PRESETS: AdifYellowPreset[] = [
+  {
+    id: 'murcia-foto',
+    label: 'Estación clásica (foto)',
+    config: createDefaultAdifYellowConfig(),
+  },
+  {
+    id: 'atocha-cercanias-vestibulo',
+    label: 'Atocha Cercanías',
+    config: {
+      clockText: '14.12',
+      useLiveClock: false,
+      blinkClockDot: false,
+      boardMode: 'departures',
+      rows: [
+        {
+          id: 'ac-1',
+          time: '14.15',
+          destination: 'MÓSTOLES-EL SOTO',
+          operator: 'cercanias',
+          platform: '8',
+          observation: 'INMEDIATA',
+          blinkObservation: false,
+        },
+        {
+          id: 'ac-2',
+          time: '14.18',
+          destination: 'ALCOBENDAS-S.S. REYES',
+          operator: 'cercanias',
+          platform: '2',
+          observation: '',
+          blinkObservation: false,
+        },
+        {
+          id: 'ac-3',
+          time: '14.21',
+          destination: 'GUADALAJARA',
+          operator: 'cercanias',
+          platform: '5',
+          observation: '',
+          blinkObservation: false,
+        },
+        {
+          id: 'ac-4',
+          time: '14.25',
+          destination: 'ARANJUEZ',
+          operator: 'cercanias',
+          platform: '7',
+          observation: 'EST. 14.29',
+          blinkObservation: false,
+        },
+        {
+          id: 'ac-5',
+          time: '14.30',
+          destination: 'JAÉN',
+          operator: 'media-distancia',
+          platform: '4',
+          observation: '',
+          blinkObservation: false,
+        },
+        {
+          id: 'ac-6',
+          time: '14.35',
+          destination: 'EL ESCORIAL',
+          operator: 'cercanias',
+          platform: '3',
+          observation: '',
+          blinkObservation: false,
+        },
+        {
+          id: 'ac-7',
+          time: '14.42',
+          destination: 'PARLA',
+          operator: 'cercanias',
+          platform: '6',
+          observation: '',
+          blinkObservation: false,
+        },
+        {
+          id: 'ac-8',
+          time: '14.50',
+          destination: 'ÁVILA',
+          operator: 'regional',
+          platform: '1',
+          observation: '',
+          blinkObservation: false,
+        },
+      ],
+    },
+  },
+  {
+    id: 'barcelona-sants-clasico',
+    label: 'Barcelona Sants clásico',
+    config: {
+      clockText: '16.40',
+      useLiveClock: false,
+      blinkClockDot: false,
+      boardMode: 'departures',
+      rows: [
+        {
+          id: 'bs-1',
+          time: '16.45',
+          destination: 'PORTBOU',
+          operator: 'media-distancia',
+          platform: '4',
+          observation: '',
+          blinkObservation: false,
+        },
+        {
+          id: 'bs-2',
+          time: '16.52',
+          destination: 'LLEIDA PIRINEUS',
+          operator: 'regional-expres',
+          platform: '6',
+          observation: '',
+          blinkObservation: false,
+        },
+        {
+          id: 'bs-3',
+          time: '17.00',
+          destination: 'VALÈNCIA NORD',
+          operator: 'euromed',
+          platform: '2',
+          observation: '',
+          blinkObservation: false,
+        },
+        {
+          id: 'bs-4',
+          time: '17.08',
+          destination: 'AEROPORT T2',
+          operator: 'rodalies',
+          platform: '9',
+          observation: 'EST. 17.12',
+          blinkObservation: false,
+        },
+        {
+          id: 'bs-5',
+          time: '17.15',
+          destination: 'ZARAGOZA DELICIAS',
+          operator: 'regional',
+          platform: '5',
+          observation: '',
+          blinkObservation: false,
+        },
+        {
+          id: 'bs-6',
+          time: '17.25',
+          destination: 'ALACANT TERMINAL',
+          operator: 'talgo',
+          platform: '1',
+          observation: '',
+          blinkObservation: false,
+        },
+        {
+          id: 'bs-7',
+          time: '17.34',
+          destination: 'TARRAGONA',
+          operator: 'regional-expres',
+          platform: '7',
+          observation: '',
+          blinkObservation: false,
+        },
+        {
+          id: 'bs-8',
+          time: '17.45',
+          destination: 'PAMPLONA',
+          operator: 'alvia',
+          platform: '3',
+          observation: '',
+          blinkObservation: false,
+        },
+      ],
+    },
+  },
+];
+
+interface ValenciaPreset {
+  id: string;
+  label: string;
+  config: MetrovalenciaConfig;
+}
+
+function createDefaultValenciaConfig(): MetrovalenciaConfig {
+  return {
+    clockText: '18:27',
+    useLiveClock: false,
+    blinkClockColon: true,
+    headerLabel: 'Destinació',
+    timePosition: 'left',
+    rows: [
+      {
+        id: 'val-1',
+        lineNumber: '3',
+        destination: 'AEROPORT',
+        timeText: '0 min',
+        isArriving: true,
+      },
+      {
+        id: 'val-2',
+        lineNumber: '5',
+        destination: 'MARÍTIM',
+        timeText: '4 min',
+        isArriving: false,
+      },
+    ],
+    noticeText: 'Sense avisos nous de moment.',
+    animateNotice: true,
+    noticeSpeedColsPerSec: 36,
+    footerText: 'Ferrocarrils de la Generalitat Valenciana',
+    showFgvLogo: true,
+  };
+}
+
+const VALENCIA_PRESETS: ValenciaPreset[] = [
+  {
+    id: 'xativa-l3-l5',
+    label: 'Xàtiva · L3 / L5 (llegando)',
+    config: createDefaultValenciaConfig(),
+  },
+  {
+    id: 'colon-l9-l7',
+    label: 'Colón · L9 / L7',
+    config: {
+      ...createDefaultValenciaConfig(),
+      clockText: '12:14',
+      rows: [
+        {
+          id: 'val-c1',
+          lineNumber: '9',
+          destination: 'RIBA-ROJA',
+          timeText: '2 min',
+          isArriving: false,
+        },
+        {
+          id: 'val-c2',
+          lineNumber: '7',
+          destination: 'TORRENT AV.',
+          timeText: '6 min',
+          isArriving: false,
+        },
+      ],
+    },
+  },
+  {
+    id: 'angel-guimera-l1-l2',
+    label: 'Àngel Guimerà · L1 / L2',
+    config: {
+      ...createDefaultValenciaConfig(),
+      clockText: '09:42',
+      rows: [
+        {
+          id: 'val-a1',
+          lineNumber: '1',
+          destination: 'BÉTERA',
+          timeText: '0 min',
+          isArriving: true,
+        },
+        {
+          id: 'val-a2',
+          lineNumber: '2',
+          destination: 'LLÍRIA',
+          timeText: '5 min',
+          isArriving: false,
+        },
+      ],
+      noticeText: 'Recorde validar el seu títol abans d’accedir a l’andana.',
+      animateNotice: true,
+    },
+  },
+  {
+    id: 'valencia-foto-derecha',
+    label: 'Diseño foto · tiempo derecha',
+    config: {
+      ...createDefaultValenciaConfig(),
+      timePosition: 'right',
+      rows: [
+        {
+          id: 'val-f1',
+          lineNumber: '3',
+          destination: 'RAFELBUNYOL',
+          timeText: '1 min',
+          isArriving: true,
+        },
+        {
+          id: 'val-f2',
+          lineNumber: '5',
+          destination: 'AEROPORT',
+          timeText: '7 min',
+          isArriving: false,
+        },
+      ],
+    },
+  },
+];
+
 const DIRECTION_OPTIONS: {
   value: ArrowDirection;
   label: string;
@@ -1023,8 +1504,18 @@ function ItemRowEditor({
 }
 
 export default function App() {
-  const [system, setSystem] = useState<BoardSystem>('atocha');
+  const [system, setSystem] = useState<BoardSystem>('madrid');
+  const [adifStyle, setAdifStyle] = useState<AdifStyle>('classic');
+  const [madridStyle, setMadridStyle] = useState<MadridStyle>('station');
   const [mode, setMode] = useState<WorkspaceMode>('simple');
+
+  // Metrovalencia station indicator state
+  const [valenciaConfig, setValenciaConfig] = useState<MetrovalenciaConfig>(
+    createDefaultValenciaConfig
+  );
+  const [valenciaElapsedSec, setValenciaElapsedSec] = useState(0);
+  const [valenciaPlaying, setValenciaPlaying] = useState(true);
+  const [valenciaWithFrame, setValenciaWithFrame] = useState(true);
 
   // Atocha Cercanías platform indicator state
   const [atochaConfig, setAtochaConfig] = useState<AtochaCercaniasConfig>(
@@ -1034,13 +1525,19 @@ export default function App() {
   const [atochaPlaying, setAtochaPlaying] = useState(true);
   const [atochaWithFrame, setAtochaWithFrame] = useState(true);
 
-  // Adif / Renfe Alta Velocidad departure board state
+  // Adif / Renfe station departure board state (modern + classic yellow)
   const [adifConfig, setAdifConfig] = useState<AdifBoardConfig>(
     createDefaultAdifConfig
   );
   const [adifElapsedSec, setAdifElapsedSec] = useState(0);
   const [adifPlaying, setAdifPlaying] = useState(true);
   const [adifWithFrame, setAdifWithFrame] = useState(true);
+
+  const [adifYellowConfig, setAdifYellowConfig] = useState<AdifYellowBoardConfig>(
+    createDefaultAdifYellowConfig
+  );
+  const [adifYellowElapsedSec, setAdifYellowElapsedSec] = useState(0);
+  const [adifYellowPlaying, setAdifYellowPlaying] = useState(true);
 
   // Renfe Media Distancia LCD mode state
   const [renfeConfig, setRenfeConfig] = useState<RenfeMdConfig>(
@@ -1050,13 +1547,18 @@ export default function App() {
   const [renfePlaying, setRenfePlaying] = useState(true);
   const [renfeWithFrame, setRenfeWithFrame] = useState(true);
 
-  // Metro Madrid LCD mode state
+  // Metro Madrid LCD + Station LED modes state
   const [madridConfig, setMadridConfig] = useState<MetroMadridConfig>(
     createDefaultMadridConfig
   );
   const [madridElapsedSec, setMadridElapsedSec] = useState(0);
   const [madridPlaying, setMadridPlaying] = useState(true);
   const [madridWithFrame, setMadridWithFrame] = useState(true);
+
+  const [madridStationConfig, setMadridStationConfig] =
+    useState<MetroMadridStationConfig>(createDefaultMadridStationConfig);
+  const [madridStationElapsedSec, setMadridStationElapsedSec] = useState(0);
+  const [madridStationPlaying, setMadridStationPlaying] = useState(true);
 
   // Simple mode state (supports 1 or multiple simultaneous texts!)
   const [simpleItems, setSimpleItems] = useState<SceneItem[]>(createInitialSimpleItems);
@@ -1216,7 +1718,12 @@ export default function App() {
 
   // Live playback timer for Adif Alta Velocidad mode
   useEffect(() => {
-    if (system !== 'adif' || !adifPlaying || !adifIsDynamic) {
+    if (
+      system !== 'adif' ||
+      adifStyle !== 'modern' ||
+      !adifPlaying ||
+      !adifIsDynamic
+    ) {
       return;
     }
     let lastNow = performance.now();
@@ -1227,7 +1734,46 @@ export default function App() {
       setAdifElapsedSec((prev) => (prev + dt) % Math.max(1, adifCycleDurationSec));
     }, 33);
     return () => window.clearInterval(timer);
-  }, [system, adifPlaying, adifIsDynamic, adifCycleDurationSec]);
+  }, [system, adifStyle, adifPlaying, adifIsDynamic, adifCycleDurationSec]);
+
+  const adifYellowCycleDurationSec = useMemo(
+    () => getAdifYellowCycleDurationSec(adifYellowConfig),
+    [adifYellowConfig]
+  );
+
+  const adifYellowIsDynamic =
+    adifYellowConfig.blinkClockDot ||
+    adifYellowConfig.rows.some(
+      (r) => r.blinkObservation && r.observation.trim().length > 0
+    );
+
+  // Live playback timer for Classic Yellow Adif mode
+  useEffect(() => {
+    if (
+      system !== 'adif' ||
+      adifStyle !== 'classic' ||
+      !adifYellowPlaying ||
+      !adifYellowIsDynamic
+    ) {
+      return;
+    }
+    let lastNow = performance.now();
+    const timer = window.setInterval(() => {
+      const now = performance.now();
+      const dt = (now - lastNow) / 1000;
+      lastNow = now;
+      setAdifYellowElapsedSec(
+        (prev) => (prev + dt) % Math.max(1, adifYellowCycleDurationSec)
+      );
+    }, 33);
+    return () => window.clearInterval(timer);
+  }, [
+    system,
+    adifStyle,
+    adifYellowPlaying,
+    adifYellowIsDynamic,
+    adifYellowCycleDurationSec,
+  ]);
 
   const renfeCycleDurationSec = useMemo(
     () => getRenfeCycleDurationSec(renfeConfig),
@@ -1264,10 +1810,11 @@ export default function App() {
     madridConfig.tickerSpeedPxPerSec,
   ]);
 
-  // Live playback timer for Metro Madrid mode
+  // Live playback timer for Metro Madrid LCD mode
   useEffect(() => {
     if (
       system !== 'madrid' ||
+      madridStyle !== 'lcd' ||
       !madridPlaying ||
       (!madridConfig.animateTicker && !madridConfig.animateArrow)
     ) {
@@ -1283,11 +1830,81 @@ export default function App() {
     return () => window.clearInterval(timer);
   }, [
     system,
+    madridStyle,
     madridPlaying,
     madridConfig.animateTicker,
     madridConfig.animateArrow,
     madridCycleDurationSec,
   ]);
+
+  const madridStationCycleDurationSec = useMemo(
+    () => getMadridStationCycleDurationSec(madridStationConfig),
+    [madridStationConfig]
+  );
+
+  const madridStationIsDynamic =
+    madridStationConfig.viewMode === 'cycle' ||
+    (madridStationConfig.viewMode === 'arriving' &&
+      madridStationConfig.animateArrivingNotice &&
+      madridStationConfig.arrivingBottomNotice.trim().length > 0) ||
+    (madridStationConfig.viewMode === 'countdown' &&
+      madridStationConfig.blinkCountdownMinutes);
+
+  // Live playback timer for Metro Madrid Station LED mode
+  useEffect(() => {
+    if (
+      system !== 'madrid' ||
+      madridStyle !== 'station' ||
+      !madridStationPlaying ||
+      !madridStationIsDynamic
+    ) {
+      return;
+    }
+    let lastNow = performance.now();
+    const timer = window.setInterval(() => {
+      const now = performance.now();
+      const dt = (now - lastNow) / 1000;
+      lastNow = now;
+      setMadridStationElapsedSec(
+        (prev) => (prev + dt) % Math.max(0.5, madridStationCycleDurationSec)
+      );
+    }, 33);
+    return () => window.clearInterval(timer);
+  }, [
+    system,
+    madridStyle,
+    madridStationPlaying,
+    madridStationIsDynamic,
+    madridStationCycleDurationSec,
+  ]);
+
+  const valenciaCycleDurationSec = useMemo(
+    () => getMetrovalenciaCycleDurationSec(valenciaConfig),
+    [valenciaConfig]
+  );
+
+  const valenciaIsDynamic =
+    valenciaConfig.blinkClockColon ||
+    valenciaConfig.useLiveClock ||
+    valenciaConfig.animateNotice ||
+    valenciaConfig.rows.some((r) => r.isArriving);
+
+  // Live playback timer for Metrovalencia mode
+  useEffect(() => {
+    if (system !== 'valencia' || !valenciaPlaying || !valenciaIsDynamic) {
+      return;
+    }
+    let lastNow = performance.now();
+    const timer = window.setInterval(() => {
+      const now = performance.now();
+      const dt = (now - lastNow) / 1000;
+      lastNow = now;
+      setValenciaElapsedSec(
+        (prev) => (prev + dt) % Math.max(1, valenciaCycleDurationSec)
+      );
+    }, 33);
+    return () => window.clearInterval(timer);
+  }, [system, valenciaPlaying, valenciaIsDynamic, valenciaCycleDurationSec]);
 
   // Live playback timer for Simple mode when dynamic
   useEffect(() => {
@@ -1538,6 +2155,16 @@ export default function App() {
 
   const handleDownloadPng = async () => {
     setActionError(null);
+    if (system === 'valencia') {
+      const blob = await exportMetrovalenciaToPngBlob(
+        valenciaConfig,
+        valenciaElapsedSec
+      );
+      if (!blob) return;
+      const slug = makeSlug(valenciaConfig.rows[0]?.destination || 'metrovalencia');
+      triggerDownload(blob, `metrovalencia-${slug}.png`);
+      return;
+    }
     if (system === 'atocha') {
       const blob = await exportAtochaCercaniasToPngBlob(
         atochaConfig,
@@ -1549,6 +2176,18 @@ export default function App() {
       return;
     }
     if (system === 'adif') {
+      if (adifStyle === 'classic') {
+        const blob = await exportAdifYellowBoardToPngBlob(
+          adifYellowConfig,
+          adifYellowElapsedSec
+        );
+        if (!blob) return;
+        const slug = makeSlug(
+          adifYellowConfig.boardMode === 'arrivals' ? 'llegadas' : 'salidas'
+        );
+        triggerDownload(blob, `adif-clasico-${slug}.png`);
+        return;
+      }
       const blob = await exportAdifBoardToPngBlob(adifConfig, adifElapsedSec);
       if (!blob) return;
       const slug = makeSlug(adifConfig.boardMode === 'arrivals' ? 'llegadas' : 'salidas');
@@ -1563,6 +2202,16 @@ export default function App() {
       return;
     }
     if (system === 'madrid') {
+      if (madridStyle === 'station') {
+        const blob = await exportMetroMadridStationToPngBlob(
+          madridStationConfig,
+          madridStationElapsedSec
+        );
+        if (!blob) return;
+        const slug = makeSlug(madridStationConfig.destinationLine || 'estacion');
+        triggerDownload(blob, `metro-madrid-estacion-${slug}.png`);
+        return;
+      }
       const blob = await exportMetroMadridToPngBlob(madridConfig, madridElapsedSec);
       if (!blob) return;
       const slug = makeSlug(
@@ -1584,14 +2233,26 @@ export default function App() {
     setActionError(null);
     try {
       const blob =
-        system === 'atocha'
+        system === 'valencia'
+          ? await exportMetrovalenciaToPngBlob(valenciaConfig, valenciaElapsedSec)
+          : system === 'atocha'
           ? await exportAtochaCercaniasToPngBlob(atochaConfig, atochaElapsedSec)
           : system === 'adif'
-          ? await exportAdifBoardToPngBlob(adifConfig, adifElapsedSec)
+          ? adifStyle === 'classic'
+            ? await exportAdifYellowBoardToPngBlob(
+                adifYellowConfig,
+                adifYellowElapsedSec
+              )
+            : await exportAdifBoardToPngBlob(adifConfig, adifElapsedSec)
           : system === 'renfe'
           ? await exportRenfeMdToPngBlob(renfeConfig, renfeElapsedSec)
           : system === 'madrid'
-          ? await exportMetroMadridToPngBlob(madridConfig, madridElapsedSec)
+          ? madridStyle === 'station'
+            ? await exportMetroMadridStationToPngBlob(
+                madridStationConfig,
+                madridStationElapsedSec
+              )
+            : await exportMetroMadridToPngBlob(madridConfig, madridElapsedSec)
           : await exportMatrixToPngBlob(staticPngMatrix.grid, theme, true);
       if (!blob || !navigator.clipboard || typeof ClipboardItem === 'undefined') {
         setActionError('Tu navegador no permite copiar imágenes. Usa Descargar PNG.');
@@ -1606,6 +2267,24 @@ export default function App() {
   };
 
   const generateCurrentVideo = async (): Promise<PreviewVideoState> => {
+    if (system === 'valencia') {
+      const result = await exportMetrovalenciaToMp4({
+        config: valenciaConfig,
+        loops: videoLoops,
+        fps: 30,
+        onProgress: (pct) => setMp4Progress(pct),
+      });
+      const url = URL.createObjectURL(result.blob);
+      const slug = makeSlug(valenciaConfig.rows[0]?.destination || 'metrovalencia');
+      return {
+        url,
+        blob: result.blob,
+        filename: `metrovalencia-${slug}.${result.extension}`,
+        extension: result.extension,
+        durationSec: result.durationSec,
+      };
+    }
+
     if (system === 'atocha') {
       const result = await exportAtochaCercaniasToMp4({
         config: atochaConfig,
@@ -1625,6 +2304,25 @@ export default function App() {
     }
 
     if (system === 'adif') {
+      if (adifStyle === 'classic') {
+        const result = await exportAdifYellowBoardToMp4({
+          config: adifYellowConfig,
+          loops: videoLoops,
+          fps: 30,
+          onProgress: (pct) => setMp4Progress(pct),
+        });
+        const url = URL.createObjectURL(result.blob);
+        const slug = makeSlug(
+          adifYellowConfig.boardMode === 'arrivals' ? 'llegadas' : 'salidas'
+        );
+        return {
+          url,
+          blob: result.blob,
+          filename: `adif-clasico-${slug}.${result.extension}`,
+          extension: result.extension,
+          durationSec: result.durationSec,
+        };
+      }
       const result = await exportAdifBoardToMp4({
         config: adifConfig,
         loops: videoLoops,
@@ -1661,6 +2359,23 @@ export default function App() {
     }
 
     if (system === 'madrid') {
+      if (madridStyle === 'station') {
+        const result = await exportMetroMadridStationToMp4({
+          config: madridStationConfig,
+          loops: videoLoops,
+          fps: 30,
+          onProgress: (pct) => setMp4Progress(pct),
+        });
+        const url = URL.createObjectURL(result.blob);
+        const slug = makeSlug(madridStationConfig.destinationLine || 'estacion');
+        return {
+          url,
+          blob: result.blob,
+          filename: `metro-madrid-estacion-${slug}.${result.extension}`,
+          extension: result.extension,
+          durationSec: result.durationSec,
+        };
+      }
       const result = await exportMetroMadridToMp4({
         config: madridConfig,
         loops: videoLoops,
@@ -2079,7 +2794,88 @@ export default function App() {
     setAtochaConfig((prev) => ({ ...prev, ...patch }));
   };
 
+  const handleUpdateAdifYellowConfig = (
+    patch: Partial<AdifYellowBoardConfig>
+  ) => {
+    setAdifYellowConfig((prev) => ({ ...prev, ...patch }));
+  };
+
+  const handleUpdateAdifYellowRow = (
+    id: string,
+    patch: Partial<AdifYellowTrainRow>
+  ) => {
+    setAdifYellowConfig((prev) => ({
+      ...prev,
+      rows: prev.rows.map((row) => (row.id === id ? { ...row, ...patch } : row)),
+    }));
+  };
+
+  const handleAddAdifYellowRow = () => {
+    setAdifYellowConfig((prev) => {
+      if (prev.rows.length >= 8) return prev;
+      const newRow: AdifYellowTrainRow = {
+        id: createUid('yel'),
+        time: '10.45',
+        destination: 'MADRID ATOCHA',
+        operator: 'media-distancia',
+        platform: '3',
+        observation: '',
+        blinkObservation: false,
+      };
+      return { ...prev, rows: [...prev.rows, newRow] };
+    });
+  };
+
+  const handleMoveAdifYellowRow = (index: number, delta: -1 | 1) => {
+    setAdifYellowConfig((prev) => {
+      const nextIndex = index + delta;
+      if (nextIndex < 0 || nextIndex >= prev.rows.length) return prev;
+      const next = [...prev.rows];
+      const [moved] = next.splice(index, 1);
+      next.splice(nextIndex, 0, moved);
+      return { ...prev, rows: next };
+    });
+  };
+
+  const handleRemoveAdifYellowRow = (id: string) => {
+    setAdifYellowConfig((prev) => ({
+      ...prev,
+      rows: prev.rows.filter((row) => row.id !== id),
+    }));
+  };
+
+  const handleUpdateValenciaConfig = (patch: Partial<MetrovalenciaConfig>) => {
+    setValenciaConfig((prev) => ({ ...prev, ...patch }));
+  };
+
+  const handleUpdateValenciaRow = (
+    index: 0 | 1,
+    patch: Partial<ValenciaTrainRow>
+  ) => {
+    setValenciaConfig((prev) => {
+      const nextRows: [ValenciaTrainRow, ValenciaTrainRow] = [
+        index === 0 ? { ...prev.rows[0], ...patch } : prev.rows[0],
+        index === 1 ? { ...prev.rows[1], ...patch } : prev.rows[1],
+      ];
+      return { ...prev, rows: nextRows };
+    });
+  };
+
+  const handleUpdateMadridStationConfig = (
+    patch: Partial<MetroMadridStationConfig>
+  ) => {
+    setMadridStationConfig((prev) => ({ ...prev, ...patch }));
+  };
+
   const handleReset = () => {
+    if (system === 'valencia') {
+      setValenciaConfig(createDefaultValenciaConfig());
+      setValenciaElapsedSec(0);
+      setValenciaPlaying(true);
+      setValenciaWithFrame(true);
+      setActionError(null);
+      return;
+    }
     if (system === 'atocha') {
       setAtochaConfig(createDefaultAtochaConfig());
       setAtochaElapsedSec(0);
@@ -2089,9 +2885,15 @@ export default function App() {
       return;
     }
     if (system === 'adif') {
-      setAdifConfig(createDefaultAdifConfig());
-      setAdifElapsedSec(0);
-      setAdifPlaying(true);
+      if (adifStyle === 'classic') {
+        setAdifYellowConfig(createDefaultAdifYellowConfig());
+        setAdifYellowElapsedSec(0);
+        setAdifYellowPlaying(true);
+      } else {
+        setAdifConfig(createDefaultAdifConfig());
+        setAdifElapsedSec(0);
+        setAdifPlaying(true);
+      }
       setAdifWithFrame(true);
       setActionError(null);
       return;
@@ -2105,9 +2907,15 @@ export default function App() {
       return;
     }
     if (system === 'madrid') {
-      setMadridConfig(createDefaultMadridConfig());
-      setMadridElapsedSec(0);
-      setMadridPlaying(true);
+      if (madridStyle === 'station') {
+        setMadridStationConfig(createDefaultMadridStationConfig());
+        setMadridStationElapsedSec(0);
+        setMadridStationPlaying(true);
+      } else {
+        setMadridConfig(createDefaultMadridConfig());
+        setMadridElapsedSec(0);
+        setMadridPlaying(true);
+      }
       setMadridWithFrame(true);
       setActionError(null);
       return;
@@ -2130,10 +2938,16 @@ export default function App() {
   };
 
   const showTimelineScrubber =
+    (system === 'valencia' && valenciaIsDynamic) ||
     (system === 'atocha' && atochaIsDynamic) ||
-    (system === 'adif' && adifIsDynamic) ||
+    (system === 'adif' &&
+      ((adifStyle === 'classic' && adifYellowIsDynamic) ||
+        (adifStyle === 'modern' && adifIsDynamic))) ||
     (system === 'renfe' && renfeIsDynamic) ||
-    (system === 'madrid' && (madridConfig.animateTicker || madridConfig.animateArrow)) ||
+    (system === 'madrid' &&
+      ((madridStyle === 'station' && madridStationIsDynamic) ||
+        (madridStyle === 'lcd' &&
+          (madridConfig.animateTicker || madridConfig.animateArrow)))) ||
     (system === 'led' &&
       ((mode === 'video' && videoTimeline.totalDurationSec > 0) ||
         (mode === 'simple' && simpleHasDynamicItem)));
@@ -2152,19 +2966,8 @@ export default function App() {
 
           <nav
             aria-label="Tipo de indicador"
-            className="flex items-center gap-5 sm:gap-7 text-sm font-medium overflow-x-auto"
+            className="flex items-center gap-4 sm:gap-6 text-sm font-medium overflow-x-auto"
           >
-            <button
-              type="button"
-              onClick={() => setSystem('atocha')}
-              className={`cursor-pointer py-1 transition-colors whitespace-nowrap shrink-0 underline-offset-8 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 ${
-                system === 'atocha'
-                  ? 'text-neutral-950 font-semibold underline decoration-2 decoration-[#E21A22]'
-                  : 'text-neutral-500 hover:text-neutral-900'
-              }`}
-            >
-              Cercanías
-            </button>
             <button
               type="button"
               onClick={() => setSystem('adif')}
@@ -2174,7 +2977,18 @@ export default function App() {
                   : 'text-neutral-500 hover:text-neutral-900'
               }`}
             >
-              Alta Velocidad
+              Salidas Adif
+            </button>
+            <button
+              type="button"
+              onClick={() => setSystem('atocha')}
+              className={`cursor-pointer py-1 transition-colors whitespace-nowrap shrink-0 underline-offset-8 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 ${
+                system === 'atocha'
+                  ? 'text-neutral-950 font-semibold underline decoration-2 decoration-[#E21A22]'
+                  : 'text-neutral-500 hover:text-neutral-900'
+              }`}
+            >
+              Andén Atocha
             </button>
             <button
               type="button"
@@ -2200,6 +3014,17 @@ export default function App() {
             </button>
             <button
               type="button"
+              onClick={() => setSystem('valencia')}
+              className={`cursor-pointer py-1 transition-colors whitespace-nowrap shrink-0 underline-offset-8 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 ${
+                system === 'valencia'
+                  ? 'text-neutral-950 font-semibold underline decoration-2 decoration-[#E68A1E]'
+                  : 'text-neutral-500 hover:text-neutral-900'
+              }`}
+            >
+              Metrovalencia
+            </button>
+            <button
+              type="button"
               onClick={() => setSystem('led')}
               className={`cursor-pointer py-1 transition-colors whitespace-nowrap shrink-0 underline-offset-8 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 ${
                 system === 'led'
@@ -2207,12 +3032,12 @@ export default function App() {
                   : 'text-neutral-500 hover:text-neutral-900'
               }`}
             >
-              Matriz LED
+              Metrovalencia tren
             </button>
           </nav>
 
           <div className="flex items-center gap-3 shrink-0">
-            {system === 'atocha' || system === 'madrid' ? (
+            {system === 'valencia' || system === 'atocha' || system === 'madrid' ? (
               <button
                 type="button"
                 onClick={handleDownloadMp4}
@@ -2278,30 +3103,112 @@ export default function App() {
         <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-neutral-900 sm:text-3xl text-balance">
-              {system === 'atocha'
+              {system === 'valencia'
+                ? 'Teleindicador de estación · Metrovalencia'
+                : system === 'atocha'
                 ? 'Indicador de Estación de Atocha · Cercanías'
                 : system === 'adif'
-                ? 'Indicador de Alta Velocidad Renfe · Adif'
+                ? adifStyle === 'classic'
+                  ? 'Pantalla clásica de salidas Adif · Cercanías / MD'
+                  : 'Indicador de Alta Velocidad Renfe · Adif'
                 : system === 'renfe'
                 ? 'Teleindicador Renfe Media Distancia'
                 : system === 'madrid'
-                ? 'Teleindicador Metro de Madrid'
-                : 'Indicador LED de metro'}
+                ? madridStyle === 'station'
+                  ? 'Indicador LED de estación · Metro de Madrid'
+                  : 'Teleindicador Metro de Madrid'
+                : 'Teleindicador Metrovalencia tren'}
             </h1>
             <p className="mt-1 text-sm text-neutral-600 sm:text-base">
-              {system === 'atocha'
+              {system === 'valencia'
+                ? 'Edita el reloj LED rojo, el bloque de minutos (parpadea al llegar el tren), la línea y destino ámbar y el aviso inferior.'
+                : system === 'atocha'
                 ? 'Edita la vía, el destino y los minutos en LED verde, y el aviso inferior desplazable en LED ámbar.'
                 : system === 'adif'
-                ? 'Edita las salidas o llegadas, los horarios, destinos, operadores (AVE, Avant, Euromed, Alvia, iryo, OUIGO), vías y observaciones.'
+                ? adifStyle === 'classic'
+                  ? 'Edita la clásica pantalla amarilla de estación con horarios, destinos, servicios Renfe (Euromed, Media distancia, Cercanías, Intercity...), vías y observaciones.'
+                  : 'Edita las salidas o llegadas, los horarios, destinos, operadores (AVE, Avant, Euromed, Alvia, iryo, OUIGO), vías y observaciones.'
                 : system === 'renfe'
                 ? 'Edita la próxima parada, el destino, el número de coche, la temperatura y la hora.'
                 : system === 'madrid'
-                ? 'Edita el reloj, las tres estaciones, el sentido de la flecha y el mensaje inferior en movimiento.'
+                ? madridStyle === 'station'
+                  ? 'Alterna entre cuenta atrás (ANDEN SENTIDO / destino / minutos) y tren entrando con aviso rojo desplazable.'
+                  : 'Edita el reloj, las tres estaciones, el sentido de la flecha y el mensaje inferior en movimiento.'
                 : 'Pon uno o varios textos a la vez, muévelos a izquierda o derecha, y descarga en PNG, MP4 o ZIP.'}
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
+            {system === 'madrid' && (
+              <div
+                role="tablist"
+                aria-label="Tipo de teleindicador Metro de Madrid"
+                className="inline-flex rounded-lg border border-neutral-200 bg-white p-1"
+              >
+                <button
+                  role="tab"
+                  aria-selected={madridStyle === 'station'}
+                  type="button"
+                  onClick={() => setMadridStyle('station')}
+                  className={`min-h-[38px] cursor-pointer rounded-md px-3.5 py-1.5 text-sm font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-amber-600 ${
+                    madridStyle === 'station'
+                      ? 'bg-neutral-900 text-white'
+                      : 'text-neutral-600 hover:text-neutral-900'
+                  }`}
+                >
+                  Andén estación
+                </button>
+                <button
+                  role="tab"
+                  aria-selected={madridStyle === 'lcd'}
+                  type="button"
+                  onClick={() => setMadridStyle('lcd')}
+                  className={`min-h-[38px] cursor-pointer rounded-md px-3.5 py-1.5 text-sm font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-amber-600 ${
+                    madridStyle === 'lcd'
+                      ? 'bg-neutral-900 text-white'
+                      : 'text-neutral-600 hover:text-neutral-900'
+                  }`}
+                >
+                  Interior tren (LCD)
+                </button>
+              </div>
+            )}
+
+            {system === 'adif' && (
+              <div
+                role="tablist"
+                aria-label="Estilo de panel Adif"
+                className="inline-flex rounded-lg border border-neutral-200 bg-white p-1"
+              >
+                <button
+                  role="tab"
+                  aria-selected={adifStyle === 'classic'}
+                  type="button"
+                  onClick={() => setAdifStyle('classic')}
+                  className={`min-h-[38px] cursor-pointer rounded-md px-3.5 py-1.5 text-sm font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-amber-600 ${
+                    adifStyle === 'classic'
+                      ? 'bg-neutral-900 text-white'
+                      : 'text-neutral-600 hover:text-neutral-900'
+                  }`}
+                >
+                  Clásico amarillo
+                </button>
+                <button
+                  role="tab"
+                  aria-selected={adifStyle === 'modern'}
+                  type="button"
+                  onClick={() => setAdifStyle('modern')}
+                  className={`min-h-[38px] cursor-pointer rounded-md px-3.5 py-1.5 text-sm font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-amber-600 ${
+                    adifStyle === 'modern'
+                      ? 'bg-neutral-900 text-white'
+                      : 'text-neutral-600 hover:text-neutral-900'
+                  }`}
+                >
+                  Alta Velocidad
+                </button>
+              </div>
+            )}
+
             {system === 'led' && (
               <div
                 role="tablist"
@@ -2371,7 +3278,14 @@ export default function App() {
           }`}
         >
           <div className="mx-auto w-full">
-            {system === 'atocha' ? (
+            {system === 'valencia' ? (
+              <MetrovalenciaCanvas
+                config={valenciaConfig}
+                elapsedSec={valenciaElapsedSec}
+                withFrame={valenciaWithFrame}
+                className="w-full max-w-[820px] mx-auto"
+              />
+            ) : system === 'atocha' ? (
               <AtochaCercaniasCanvas
                 config={atochaConfig}
                 elapsedSec={atochaElapsedSec}
@@ -2379,12 +3293,21 @@ export default function App() {
                 className="w-full max-w-[820px] mx-auto"
               />
             ) : system === 'adif' ? (
-              <AdifAltaVelocidadCanvas
-                config={adifConfig}
-                elapsedSec={adifElapsedSec}
-                withFrame={adifWithFrame}
-                className="w-full max-w-[920px] mx-auto"
-              />
+              adifStyle === 'classic' ? (
+                <AdifYellowBoardCanvas
+                  config={adifYellowConfig}
+                  elapsedSec={adifYellowElapsedSec}
+                  withFrame={adifWithFrame}
+                  className="w-full max-w-[820px] mx-auto"
+                />
+              ) : (
+                <AdifAltaVelocidadCanvas
+                  config={adifConfig}
+                  elapsedSec={adifElapsedSec}
+                  withFrame={adifWithFrame}
+                  className="w-full max-w-[920px] mx-auto"
+                />
+              )
             ) : system === 'renfe' ? (
               <RenfeMediaDistanciaCanvas
                 config={renfeConfig}
@@ -2393,12 +3316,21 @@ export default function App() {
                 className="w-full max-w-[740px] mx-auto"
               />
             ) : system === 'madrid' ? (
-              <MetroMadridCanvas
-                config={madridConfig}
-                elapsedSec={madridElapsedSec}
-                withFrame={madridWithFrame}
-                className="w-full max-w-[740px] mx-auto"
-              />
+              madridStyle === 'station' ? (
+                <MetroMadridStationCanvas
+                  config={madridStationConfig}
+                  elapsedSec={madridStationElapsedSec}
+                  withFrame={madridWithFrame}
+                  className="w-full max-w-[920px] mx-auto"
+                />
+              ) : (
+                <MetroMadridCanvas
+                  config={madridConfig}
+                  elapsedSec={madridElapsedSec}
+                  withFrame={madridWithFrame}
+                  className="w-full max-w-[740px] mx-auto"
+                />
+              )
             ) : (
               <LedBoardCanvas
                 grid={built.grid}
@@ -2423,14 +3355,20 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() =>
-                        system === 'atocha'
+                        system === 'valencia'
+                          ? setValenciaPlaying((prev) => !prev)
+                          : system === 'atocha'
                           ? setAtochaPlaying((prev) => !prev)
                           : system === 'adif'
-                          ? setAdifPlaying((prev) => !prev)
+                          ? adifStyle === 'classic'
+                            ? setAdifYellowPlaying((prev) => !prev)
+                            : setAdifPlaying((prev) => !prev)
                           : system === 'renfe'
                           ? setRenfePlaying((prev) => !prev)
                           : system === 'madrid'
-                          ? setMadridPlaying((prev) => !prev)
+                          ? madridStyle === 'station'
+                            ? setMadridStationPlaying((prev) => !prev)
+                            : setMadridPlaying((prev) => !prev)
                           : mode === 'video'
                           ? setVideoPlaying((prev) => !prev)
                           : setSimplePlaying((prev) => !prev)
@@ -2441,14 +3379,20 @@ export default function App() {
                           : 'border-neutral-200 bg-neutral-50 text-neutral-800 hover:bg-neutral-100'
                       }`}
                     >
-                      {(system === 'atocha'
+                      {(system === 'valencia'
+                        ? valenciaPlaying
+                        : system === 'atocha'
                         ? atochaPlaying
                         : system === 'adif'
-                        ? adifPlaying
+                        ? adifStyle === 'classic'
+                          ? adifYellowPlaying
+                          : adifPlaying
                         : system === 'renfe'
                         ? renfePlaying
                         : system === 'madrid'
-                        ? madridPlaying
+                        ? madridStyle === 'station'
+                          ? madridStationPlaying
+                          : madridPlaying
                         : mode === 'video'
                         ? videoPlaying
                         : simplePlaying) ? (
@@ -2467,14 +3411,20 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() =>
-                        system === 'atocha'
+                        system === 'valencia'
+                          ? setValenciaElapsedSec(0)
+                          : system === 'atocha'
                           ? setAtochaElapsedSec(0)
                           : system === 'adif'
-                          ? setAdifElapsedSec(0)
+                          ? adifStyle === 'classic'
+                            ? setAdifYellowElapsedSec(0)
+                            : setAdifElapsedSec(0)
                           : system === 'renfe'
                           ? setRenfeElapsedSec(0)
                           : system === 'madrid'
-                          ? setMadridElapsedSec(0)
+                          ? madridStyle === 'station'
+                            ? setMadridStationElapsedSec(0)
+                            : setMadridElapsedSec(0)
                           : mode === 'video'
                           ? setVideoElapsedSec(0)
                           : setSimpleElapsedSec(0)
@@ -2506,14 +3456,20 @@ export default function App() {
                       darkStage ? 'text-neutral-400' : 'text-neutral-500'
                     }`}
                   >
-                    {system === 'atocha'
+                    {system === 'valencia'
+                      ? `${valenciaElapsedSec.toFixed(1)}s / ${valenciaCycleDurationSec.toFixed(1)}s`
+                      : system === 'atocha'
                       ? `${atochaElapsedSec.toFixed(1)}s / ${atochaCycleDurationSec.toFixed(1)}s`
                       : system === 'adif'
-                      ? `${adifElapsedSec.toFixed(1)}s / ${adifCycleDurationSec.toFixed(1)}s`
+                      ? adifStyle === 'classic'
+                        ? `${adifYellowElapsedSec.toFixed(1)}s / ${adifYellowCycleDurationSec.toFixed(1)}s`
+                        : `${adifElapsedSec.toFixed(1)}s / ${adifCycleDurationSec.toFixed(1)}s`
                       : system === 'renfe'
                       ? `${renfeElapsedSec.toFixed(1)}s / ${renfeCycleDurationSec.toFixed(1)}s`
                       : system === 'madrid'
-                      ? `${madridElapsedSec.toFixed(1)}s / ${madridCycleDurationSec.toFixed(1)}s`
+                      ? madridStyle === 'station'
+                        ? `${madridStationElapsedSec.toFixed(1)}s / ${madridStationCycleDurationSec.toFixed(1)}s`
+                        : `${madridElapsedSec.toFixed(1)}s / ${madridCycleDurationSec.toFixed(1)}s`
                       : mode === 'video'
                       ? `${videoElapsedSec.toFixed(1)}s / ${videoTimeline.totalDurationSec.toFixed(1)}s`
                       : `${simpleElapsedSec.toFixed(1)}s / ${simpleCycleDurationSec.toFixed(1)}s`}
@@ -2579,46 +3535,71 @@ export default function App() {
                   aria-label="Posición del vídeo"
                   min={0}
                   max={
-                    system === 'atocha'
+                    system === 'valencia'
+                      ? Math.max(0.1, valenciaCycleDurationSec)
+                      : system === 'atocha'
                       ? Math.max(0.1, atochaCycleDurationSec)
                       : system === 'adif'
-                      ? Math.max(0.1, adifCycleDurationSec)
+                      ? adifStyle === 'classic'
+                        ? Math.max(0.1, adifYellowCycleDurationSec)
+                        : Math.max(0.1, adifCycleDurationSec)
                       : system === 'renfe'
                       ? Math.max(0.1, renfeCycleDurationSec)
                       : system === 'madrid'
-                      ? Math.max(0.1, madridCycleDurationSec)
+                      ? madridStyle === 'station'
+                        ? Math.max(0.1, madridStationCycleDurationSec)
+                        : Math.max(0.1, madridCycleDurationSec)
                       : mode === 'video'
                       ? Math.max(0.1, videoTimeline.totalDurationSec)
                       : Math.max(0.1, simpleCycleDurationSec)
                   }
                   step={0.05}
                   value={
-                    system === 'atocha'
+                    system === 'valencia'
+                      ? valenciaElapsedSec
+                      : system === 'atocha'
                       ? atochaElapsedSec
                       : system === 'adif'
-                      ? adifElapsedSec
+                      ? adifStyle === 'classic'
+                        ? adifYellowElapsedSec
+                        : adifElapsedSec
                       : system === 'renfe'
                       ? renfeElapsedSec
                       : system === 'madrid'
-                      ? madridElapsedSec
+                      ? madridStyle === 'station'
+                        ? madridStationElapsedSec
+                        : madridElapsedSec
                       : mode === 'video'
                       ? videoElapsedSec
                       : simpleElapsedSec
                   }
                   onChange={(e) => {
                     const val = Number(e.target.value);
-                    if (system === 'atocha') {
+                    if (system === 'valencia') {
+                      setValenciaPlaying(false);
+                      setValenciaElapsedSec(val);
+                    } else if (system === 'atocha') {
                       setAtochaPlaying(false);
                       setAtochaElapsedSec(val);
                     } else if (system === 'adif') {
-                      setAdifPlaying(false);
-                      setAdifElapsedSec(val);
+                      if (adifStyle === 'classic') {
+                        setAdifYellowPlaying(false);
+                        setAdifYellowElapsedSec(val);
+                      } else {
+                        setAdifPlaying(false);
+                        setAdifElapsedSec(val);
+                      }
                     } else if (system === 'renfe') {
                       setRenfePlaying(false);
                       setRenfeElapsedSec(val);
                     } else if (system === 'madrid') {
-                      setMadridPlaying(false);
-                      setMadridElapsedSec(val);
+                      if (madridStyle === 'station') {
+                        setMadridStationPlaying(false);
+                        setMadridStationElapsedSec(val);
+                      } else {
+                        setMadridPlaying(false);
+                        setMadridElapsedSec(val);
+                      }
                     } else if (mode === 'video') {
                       setVideoPlaying(false);
                       setVideoElapsedSec(val);
@@ -2644,7 +3625,19 @@ export default function App() {
                 darkStage ? 'text-neutral-400' : 'text-neutral-600'
               }`}
             >
-              {system === 'atocha' ? (
+              {system === 'valencia' ? (
+                <>
+                  <span>Metrovalencia · FGV</span>
+                  <span aria-hidden="true">·</span>
+                  <span className="font-mono-tabular">960 × 560 px</span>
+                  <span aria-hidden="true">·</span>
+                  <span>
+                    {valenciaConfig.rows.some((r) => r.isArriving)
+                      ? 'Parpadeo de llegada activo'
+                      : '2 salidas'}
+                  </span>
+                </>
+              ) : system === 'atocha' ? (
                 <>
                   <span>Cercanías Madrid · Atocha</span>
                   <span aria-hidden="true">·</span>
@@ -2655,13 +3648,25 @@ export default function App() {
                   </span>
                 </>
               ) : system === 'adif' ? (
-                <>
-                  <span>Alta Velocidad Adif</span>
-                  <span aria-hidden="true">·</span>
-                  <span className="font-mono-tabular">1280 × 720 px</span>
-                  <span aria-hidden="true">·</span>
-                  <span className="font-mono-tabular">{adifConfig.rows.length} trenes</span>
-                </>
+                adifStyle === 'classic' ? (
+                  <>
+                    <span>Adif Clásico</span>
+                    <span aria-hidden="true">·</span>
+                    <span className="font-mono-tabular">960 × 676 px</span>
+                    <span aria-hidden="true">·</span>
+                    <span className="font-mono-tabular">
+                      {adifYellowConfig.rows.length} trenes
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <span>Alta Velocidad Adif</span>
+                    <span aria-hidden="true">·</span>
+                    <span className="font-mono-tabular">1280 × 720 px</span>
+                    <span aria-hidden="true">·</span>
+                    <span className="font-mono-tabular">{adifConfig.rows.length} trenes</span>
+                  </>
+                )
               ) : system === 'renfe' ? (
                 <>
                   <span>Renfe Media Distancia</span>
@@ -2671,15 +3676,27 @@ export default function App() {
                   <span>Coche {renfeConfig.coachNumber || '1'}</span>
                 </>
               ) : system === 'madrid' ? (
-                <>
-                  <span>Metro de Madrid</span>
-                  <span aria-hidden="true">·</span>
-                  <span className="font-mono-tabular">800 × 600 px</span>
-                  <span aria-hidden="true">·</span>
-                  <span className="font-mono-tabular">
-                    {madridCycleDurationSec.toFixed(1)} s/ciclo
-                  </span>
-                </>
+                madridStyle === 'station' ? (
+                  <>
+                    <span>Metro de Madrid · Andén LED</span>
+                    <span aria-hidden="true">·</span>
+                    <span className="font-mono-tabular">960 × 288 px</span>
+                    <span aria-hidden="true">·</span>
+                    <span className="font-mono-tabular">
+                      {madridStationCycleDurationSec.toFixed(1)} s/ciclo
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <span>Metro de Madrid · LCD</span>
+                    <span aria-hidden="true">·</span>
+                    <span className="font-mono-tabular">800 × 600 px</span>
+                    <span aria-hidden="true">·</span>
+                    <span className="font-mono-tabular">
+                      {madridCycleDurationSec.toFixed(1)} s/ciclo
+                    </span>
+                  </>
+                )
               ) : (
                 <>
                   <span className="font-mono-tabular">{built.columns} × 7 LEDs</span>
@@ -2701,7 +3718,9 @@ export default function App() {
               <button
                 type="button"
                 onClick={() =>
-                  system === 'atocha'
+                  system === 'valencia'
+                    ? setValenciaWithFrame((prev) => !prev)
+                    : system === 'atocha'
                     ? setAtochaWithFrame((prev) => !prev)
                     : system === 'adif'
                     ? setAdifWithFrame((prev) => !prev)
@@ -2714,7 +3733,9 @@ export default function App() {
                 className={`inline-flex min-h-[40px] cursor-pointer items-center rounded-lg border px-3.5 py-2 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
                   darkStage
                     ? 'border-neutral-700 bg-neutral-900 text-neutral-200 hover:bg-neutral-800'
-                    : (system === 'atocha'
+                    : (system === 'valencia'
+                        ? valenciaWithFrame
+                        : system === 'atocha'
                         ? atochaWithFrame
                         : system === 'adif'
                         ? adifWithFrame
@@ -2727,7 +3748,9 @@ export default function App() {
                     : 'border-neutral-200 bg-neutral-50 text-neutral-700 hover:bg-neutral-100'
                 }`}
               >
-                {(system === 'atocha'
+                {(system === 'valencia'
+                  ? valenciaWithFrame
+                  : system === 'atocha'
                   ? atochaWithFrame
                   : system === 'adif'
                   ? adifWithFrame
@@ -3156,8 +4179,322 @@ export default function App() {
             </div>
           )}
 
+          {/* ADIF CLASSIC YELLOW WORKSPACE */}
+          {system === 'adif' && adifStyle === 'classic' && (
+            <div className="space-y-6">
+              {/* Quick Presets */}
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-neutral-200 pb-4">
+                <div>
+                  <h2 className="text-base font-semibold text-neutral-900">
+                    Pantalla clásica amarilla · Salidas / Llegadas Adif
+                  </h2>
+                  <p className="text-xs text-neutral-500 mt-0.5">
+                    Personaliza la hora, salidas o llegadas y hasta 8 trenes con logotipo clásico de Renfe.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-neutral-600">
+                  <span className="text-neutral-400">Ejemplos:</span>
+                  {ADIF_YELLOW_PRESETS.map((preset) => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => {
+                        setAdifYellowConfig({
+                          ...preset.config,
+                          rows: preset.config.rows.map((r) => ({ ...r })),
+                        });
+                        setAdifYellowElapsedSec(0);
+                      }}
+                      className="cursor-pointer py-1 font-medium text-neutral-700 transition-colors hover:text-[#1D5C34] hover:underline underline-offset-4 whitespace-nowrap shrink-0"
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Header & Clock Toolbar */}
+              <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between border-b border-neutral-200 pb-5">
+                <div className="inline-flex rounded-lg border border-neutral-200 bg-neutral-50 p-1 w-fit">
+                  {(
+                    [
+                      { val: 'departures', label: 'Salidas · NEXT DEPARTURES' },
+                      { val: 'arrivals', label: 'Llegadas · NEXT ARRIVALS' },
+                    ] as { val: 'departures' | 'arrivals'; label: string }[]
+                  ).map((opt) => (
+                    <button
+                      key={opt.val}
+                      type="button"
+                      onClick={() =>
+                        handleUpdateAdifYellowConfig({ boardMode: opt.val })
+                      }
+                      className={`min-h-[36px] cursor-pointer rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                        adifYellowConfig.boardMode === opt.val
+                          ? 'bg-neutral-900 text-white'
+                          : 'text-neutral-600 hover:text-neutral-900'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3">
+                  <div className="flex items-center gap-2">
+                    <label
+                      htmlFor="adif-yel-clock"
+                      className="text-xs font-medium text-neutral-600 whitespace-nowrap"
+                    >
+                      Reloj
+                    </label>
+                    <input
+                      id="adif-yel-clock"
+                      type="text"
+                      value={adifYellowConfig.clockText}
+                      disabled={adifYellowConfig.useLiveClock}
+                      onChange={(e) =>
+                        handleUpdateAdifYellowConfig({ clockText: e.target.value })
+                      }
+                      placeholder="09.00"
+                      className="min-h-[38px] w-20 rounded-md border border-neutral-300 bg-white px-2.5 py-1.5 text-sm font-semibold font-mono-tabular text-neutral-900 disabled:bg-neutral-100 disabled:text-neutral-400 focus:border-[#1D5C34] focus:outline-none"
+                    />
+                  </div>
+
+                  <label className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-md border border-neutral-200 bg-neutral-50 px-2.5 py-1 text-xs text-neutral-700 whitespace-nowrap">
+                    <input
+                      type="checkbox"
+                      checked={adifYellowConfig.useLiveClock}
+                      onChange={(e) =>
+                        handleUpdateAdifYellowConfig({
+                          useLiveClock: e.target.checked,
+                        })
+                      }
+                      className="h-3.5 w-3.5 accent-[#1D5C34]"
+                    />
+                    <span>Actual</span>
+                  </label>
+
+                  <label className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-md border border-neutral-200 bg-neutral-50 px-2.5 py-1 text-xs text-neutral-700 whitespace-nowrap">
+                    <input
+                      type="checkbox"
+                      checked={adifYellowConfig.blinkClockDot}
+                      onChange={(e) =>
+                        handleUpdateAdifYellowConfig({
+                          blinkClockDot: e.target.checked,
+                        })
+                      }
+                      className="h-3.5 w-3.5 accent-[#1D5C34]"
+                    />
+                    <span>Parpadeo .</span>
+                  </label>
+
+                  <button
+                    type="button"
+                    onClick={handleAddAdifYellowRow}
+                    disabled={adifYellowConfig.rows.length >= 8}
+                    className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-md bg-neutral-900 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-45 whitespace-nowrap shrink-0"
+                  >
+                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Añadir tren ({adifYellowConfig.rows.length}/8)</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Train Rows */}
+              {adifYellowConfig.rows.length === 0 ? (
+                <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-neutral-300 bg-neutral-50/70 py-10 px-4 text-center">
+                  <p className="text-sm font-medium text-neutral-700">
+                    No hay trenes en la pantalla amarilla en este momento.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleAddAdifYellowRow}
+                    className="mt-4 inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-lg bg-neutral-900 px-4 py-2 text-xs font-medium text-white hover:bg-neutral-800 whitespace-nowrap"
+                  >
+                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Añadir primer tren</span>
+                  </button>
+                </div>
+              ) : (
+                <div className="divide-y divide-neutral-200 border border-neutral-200 rounded-lg overflow-hidden">
+                  <div className="hidden lg:grid lg:grid-cols-12 gap-3 bg-neutral-50 px-3.5 py-2 text-[11px] font-semibold uppercase tracking-wide text-neutral-500">
+                    <div className="col-span-2">Hora</div>
+                    <div className="col-span-3">
+                      {adifYellowConfig.boardMode === 'arrivals'
+                        ? 'Origen'
+                        : 'Destino'}
+                    </div>
+                    <div className="col-span-3">Tren</div>
+                    <div className="col-span-1">Vía</div>
+                    <div className="col-span-2">Observaciones</div>
+                    <div className="col-span-1 text-right">Orden</div>
+                  </div>
+
+                  <datalist id="adif-yel-obs-suggestions">
+                    <option value="EST. 09.40" />
+                    <option value="INMEDIATA" />
+                    <option value="SUPRIMIDO" />
+                    <option value="RETRASO 10 MIN" />
+                  </datalist>
+
+                  {adifYellowConfig.rows.map((row, idx) => (
+                    <div
+                      key={row.id}
+                      className="grid grid-cols-1 gap-2.5 px-3.5 py-2.5 lg:grid-cols-12 lg:items-center lg:gap-3 hover:bg-neutral-50/70 transition-colors"
+                    >
+                      <div className="lg:col-span-2">
+                        <label className="block text-[11px] text-neutral-500 mb-1 lg:hidden">
+                          Hora
+                        </label>
+                        <input
+                          type="text"
+                          aria-label={`Hora fila ${idx + 1}`}
+                          value={row.time}
+                          onChange={(e) =>
+                            handleUpdateAdifYellowRow(row.id, {
+                              time: e.target.value,
+                            })
+                          }
+                          placeholder="09.05"
+                          className="min-h-[38px] w-full rounded-md border border-neutral-300 bg-white px-2.5 py-1.5 text-sm font-semibold font-mono-tabular text-neutral-900 focus:border-[#1D5C34] focus:outline-none"
+                        />
+                      </div>
+
+                      <div className="lg:col-span-3">
+                        <label className="block text-[11px] text-neutral-500 mb-1 lg:hidden">
+                          {adifYellowConfig.boardMode === 'arrivals'
+                            ? 'Origen'
+                            : 'Destino'}
+                        </label>
+                        <input
+                          type="text"
+                          aria-label={`Destino fila ${idx + 1}`}
+                          value={row.destination}
+                          onChange={(e) =>
+                            handleUpdateAdifYellowRow(row.id, {
+                              destination: e.target.value,
+                            })
+                          }
+                          placeholder="BARCELONA SANTS"
+                          className="min-h-[38px] w-full rounded-md border border-neutral-300 bg-white px-2.5 py-1.5 text-sm font-semibold text-neutral-900 focus:border-[#1D5C34] focus:outline-none"
+                        />
+                      </div>
+
+                      <div className="lg:col-span-3">
+                        <label className="block text-[11px] text-neutral-500 mb-1 lg:hidden">
+                          Tren
+                        </label>
+                        <select
+                          aria-label={`Tren fila ${idx + 1}`}
+                          value={row.operator}
+                          onChange={(e) =>
+                            handleUpdateAdifYellowRow(row.id, {
+                              operator: e.target.value as ClassicTrainOperator,
+                            })
+                          }
+                          className="min-h-[38px] w-full rounded-md border border-neutral-300 bg-white px-2 py-1.5 text-sm font-medium text-neutral-900 focus:border-[#1D5C34] focus:outline-none"
+                        >
+                          {(
+                            Object.entries(CLASSIC_OPERATOR_LABELS) as [
+                              ClassicTrainOperator,
+                              string,
+                            ][]
+                          ).map(([val, label]) => (
+                            <option key={val} value={val}>
+                              {label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className="lg:col-span-1">
+                        <label className="block text-[11px] text-neutral-500 mb-1 lg:hidden">
+                          Vía
+                        </label>
+                        <input
+                          type="text"
+                          aria-label={`Vía fila ${idx + 1}`}
+                          value={row.platform}
+                          onChange={(e) =>
+                            handleUpdateAdifYellowRow(row.id, {
+                              platform: e.target.value,
+                            })
+                          }
+                          placeholder="9"
+                          className="min-h-[38px] w-full rounded-md border border-neutral-300 bg-white px-2.5 py-1.5 text-sm font-semibold font-mono-tabular text-neutral-900 focus:border-[#1D5C34] focus:outline-none"
+                        />
+                      </div>
+
+                      <div className="lg:col-span-2 flex items-center gap-2">
+                        <input
+                          type="text"
+                          list="adif-yel-obs-suggestions"
+                          aria-label={`Observaciones fila ${idx + 1}`}
+                          value={row.observation}
+                          onChange={(e) =>
+                            handleUpdateAdifYellowRow(row.id, {
+                              observation: e.target.value,
+                            })
+                          }
+                          placeholder="EST. 09.40"
+                          className="min-h-[38px] w-full rounded-md border border-neutral-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-red-700 placeholder:font-normal placeholder:text-neutral-400 focus:border-[#1D5C34] focus:outline-none"
+                        />
+                        <label
+                          title="Parpadear aviso en vídeo"
+                          className="inline-flex shrink-0 cursor-pointer items-center gap-1 text-[11px] text-neutral-500"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={Boolean(row.blinkObservation)}
+                            onChange={(e) =>
+                              handleUpdateAdifYellowRow(row.id, {
+                                blinkObservation: e.target.checked,
+                              })
+                            }
+                            className="h-3.5 w-3.5 accent-[#1D5C34]"
+                          />
+                          <span className="lg:hidden">Parpadeo</span>
+                        </label>
+                      </div>
+
+                      <div className="lg:col-span-1 flex items-center justify-end gap-1">
+                        <button
+                          type="button"
+                          onClick={() => handleMoveAdifYellowRow(idx, -1)}
+                          disabled={idx === 0}
+                          aria-label={`Subir fila ${idx + 1}`}
+                          className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded border border-neutral-200 bg-white text-neutral-600 hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-35"
+                        >
+                          <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleMoveAdifYellowRow(idx, 1)}
+                          disabled={idx === adifYellowConfig.rows.length - 1}
+                          aria-label={`Bajar fila ${idx + 1}`}
+                          className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded border border-neutral-200 bg-white text-neutral-600 hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-35"
+                        >
+                          <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveAdifYellowRow(row.id)}
+                          aria-label={`Eliminar fila ${idx + 1}`}
+                          className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded border border-neutral-200 bg-white text-neutral-500 hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
           {/* ADIF ALTA VELOCIDAD WORKSPACE */}
-          {system === 'adif' && (
+          {system === 'adif' && adifStyle === 'modern' && (
             <div className="space-y-6">
               {/* Quick Presets */}
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-neutral-200 pb-4">
@@ -3996,8 +5333,354 @@ export default function App() {
             </div>
           )}
 
-          {/* METRO MADRID WORKSPACE */}
-          {system === 'madrid' && (
+          {/* METRO MADRID STATION LED WORKSPACE */}
+          {system === 'madrid' && madridStyle === 'station' && (
+            <div className="space-y-6">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-neutral-200 pb-4">
+                <div>
+                  <h2 className="text-base font-semibold text-neutral-900">
+                    Teleindicador tricolor de andén · Metro de Madrid
+                  </h2>
+                  <p className="text-xs text-neutral-500 mt-0.5">
+                    Configura la pantalla de cuenta atrás y el aviso de tren entrando con mensaje rojo en movimiento.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {MADRID_STATION_PRESETS.map((preset) => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => {
+                        handleUpdateMadridStationConfig(preset.config);
+                        setMadridStationElapsedSec(0);
+                      }}
+                      className="cursor-pointer rounded-md border border-neutral-200 bg-neutral-50 px-2.5 py-1.5 text-xs font-medium text-neutral-700 transition-colors hover:border-neutral-400 hover:bg-neutral-100 whitespace-nowrap shrink-0"
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Modo de visualización */}
+              <div className="rounded-lg border border-neutral-200 bg-neutral-50/70 p-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <span className="block text-xs font-semibold uppercase tracking-wide text-neutral-500">
+                    Pantalla visible
+                  </span>
+                  <p className="text-xs text-neutral-600 mt-0.5">
+                    Muestra solo una pantalla fija o el ciclo automático de llegada.
+                  </p>
+                </div>
+
+                <div className="inline-flex rounded-md border border-neutral-200 bg-white p-0.5">
+                  {(
+                    [
+                      { id: 'countdown', label: 'Cuenta atrás' },
+                      { id: 'arriving', label: 'Tren entrando' },
+                      { id: 'cycle', label: 'Ciclo (ambas)' },
+                    ] as { id: MadridStationViewMode; label: string }[]
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => {
+                        handleUpdateMadridStationConfig({ viewMode: opt.id });
+                        setMadridStationElapsedSec(0);
+                      }}
+                      className={`cursor-pointer rounded px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                        madridStationConfig.viewMode === opt.id
+                          ? 'bg-neutral-900 text-white'
+                          : 'text-neutral-600 hover:text-neutral-900'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Dos bloques editables: Cuenta atrás + Tren entrando */}
+              <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+                {/* Bloque 1: Cuenta atrás */}
+                <div className="rounded-lg border border-neutral-200 bg-neutral-50/70 p-4 space-y-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-xs font-semibold uppercase tracking-wide text-neutral-500">
+                      1. Cuenta atrás (Andén sentido)
+                    </h3>
+                    <label className="inline-flex items-center gap-2 text-xs font-medium text-neutral-700 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={madridStationConfig.blinkCountdownMinutes}
+                        onChange={(e) =>
+                          handleUpdateMadridStationConfig({
+                            blinkCountdownMinutes: e.target.checked,
+                          })
+                        }
+                        className="h-4 w-4 rounded accent-[#E1251B] cursor-pointer"
+                      />
+                      <span>Parpadear minutos</span>
+                    </label>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="mad-st-top"
+                      className="block text-xs font-medium text-neutral-700 mb-1"
+                    >
+                      Línea superior (verde)
+                    </label>
+                    <input
+                      id="mad-st-top"
+                      type="text"
+                      value={madridStationConfig.countdownTopLine}
+                      onChange={(e) =>
+                        handleUpdateMadridStationConfig({
+                          countdownTopLine: e.target.value,
+                        })
+                      }
+                      placeholder="ANDEN SENTIDO"
+                      className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm font-medium text-neutral-900 focus:border-[#E1251B] focus:outline-none"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
+                    <div className="sm:col-span-8">
+                      <label
+                        htmlFor="mad-st-dest"
+                        className="block text-xs font-medium text-neutral-700 mb-1"
+                      >
+                        Destino grande (central)
+                      </label>
+                      <input
+                        id="mad-st-dest"
+                        type="text"
+                        value={madridStationConfig.destinationLine}
+                        onChange={(e) =>
+                          handleUpdateMadridStationConfig({
+                            destinationLine: e.target.value,
+                          })
+                        }
+                        placeholder="CUATRO CAMINOS"
+                        className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm font-semibold text-neutral-900 focus:border-[#E1251B] focus:outline-none"
+                      />
+                    </div>
+                    <div className="sm:col-span-4">
+                      <span className="block text-xs font-medium text-neutral-700 mb-1">
+                        Color destino
+                      </span>
+                      <div className="inline-flex w-full rounded-md border border-neutral-200 bg-white p-0.5">
+                        {(
+                          [
+                            { id: 'red', label: 'Rojo' },
+                            { id: 'amber', label: 'Ámbar' },
+                            { id: 'green', label: 'Verde' },
+                          ] as { id: MadridLedColor; label: string }[]
+                        ).map((c) => (
+                          <button
+                            key={c.id}
+                            type="button"
+                            onClick={() =>
+                              handleUpdateMadridStationConfig({
+                                destinationColor: c.id,
+                              })
+                            }
+                            className={`flex-1 cursor-pointer rounded py-1.5 text-[11px] font-medium transition-colors whitespace-nowrap ${
+                              madridStationConfig.destinationColor === c.id
+                                ? 'bg-neutral-900 text-white'
+                                : 'text-neutral-600 hover:text-neutral-900'
+                            }`}
+                          >
+                            {c.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="mad-st-bot"
+                      className="block text-xs font-medium text-neutral-700 mb-1"
+                    >
+                      Línea inferior (verde)
+                    </label>
+                    <input
+                      id="mad-st-bot"
+                      type="text"
+                      value={madridStationConfig.countdownBottomLine}
+                      onChange={(e) =>
+                        handleUpdateMadridStationConfig({
+                          countdownBottomLine: e.target.value,
+                        })
+                      }
+                      placeholder="PROXIMO TREN EN 05 min"
+                      className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm font-medium text-neutral-900 focus:border-[#E1251B] focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                {/* Bloque 2: Tren entrando */}
+                <div className="rounded-lg border border-neutral-200 bg-neutral-50/70 p-4 space-y-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-xs font-semibold uppercase tracking-wide text-neutral-500">
+                      2. Tren entrando en la estación
+                    </h3>
+                    {madridStationConfig.viewMode === 'cycle' && (
+                      <div className="flex items-center gap-1.5 text-xs text-neutral-600">
+                        <label htmlFor="mad-cd-sec">Espera:</label>
+                        <input
+                          id="mad-cd-sec"
+                          type="number"
+                          min={2}
+                          max={12}
+                          step={0.5}
+                          value={madridStationConfig.countdownDurationSec}
+                          onChange={(e) =>
+                            handleUpdateMadridStationConfig({
+                              countdownDurationSec: Math.max(
+                                2,
+                                Number(e.target.value) || 3.5
+                              ),
+                            })
+                          }
+                          className="w-14 rounded border border-neutral-300 bg-white px-2 py-1 text-xs font-mono-tabular text-neutral-900"
+                        />
+                        <span>s</span>
+                      </div>
+                    )}
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="mad-arr-top"
+                      className="block text-xs font-medium text-neutral-700 mb-1"
+                    >
+                      Línea superior (verde)
+                    </label>
+                    <input
+                      id="mad-arr-top"
+                      type="text"
+                      value={madridStationConfig.arrivingTopLine}
+                      onChange={(e) =>
+                        handleUpdateMadridStationConfig({
+                          arrivingTopLine: e.target.value,
+                        })
+                      }
+                      placeholder="PROXIMO TREN"
+                      className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm font-medium text-neutral-900 focus:border-[#E1251B] focus:outline-none"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label
+                        htmlFor="mad-arr-m1"
+                        className="block text-xs font-medium text-neutral-700 mb-1"
+                      >
+                        Línea central 1 (ámbar)
+                      </label>
+                      <input
+                        id="mad-arr-m1"
+                        type="text"
+                        value={madridStationConfig.arrivingMiddleLine1}
+                        onChange={(e) =>
+                          handleUpdateMadridStationConfig({
+                            arrivingMiddleLine1: e.target.value,
+                          })
+                        }
+                        placeholder="VA A EFECTUAR SU"
+                        className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm font-medium text-neutral-900 focus:border-[#E1251B] focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="mad-arr-m2"
+                        className="block text-xs font-medium text-neutral-700 mb-1"
+                      >
+                        Línea central 2 (ámbar)
+                      </label>
+                      <input
+                        id="mad-arr-m2"
+                        type="text"
+                        value={madridStationConfig.arrivingMiddleLine2}
+                        onChange={(e) =>
+                          handleUpdateMadridStationConfig({
+                            arrivingMiddleLine2: e.target.value,
+                          })
+                        }
+                        placeholder="ENTRADA EN LA ESTACION"
+                        className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm font-medium text-neutral-900 focus:border-[#E1251B] focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <label
+                        htmlFor="mad-arr-bot"
+                        className="text-xs font-medium text-neutral-700"
+                      >
+                        Aviso inferior (LED rojo)
+                      </label>
+                      <div className="flex items-center gap-3">
+                        <label className="inline-flex items-center gap-1.5 text-xs font-medium text-neutral-700 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={madridStationConfig.animateArrivingNotice}
+                            onChange={(e) =>
+                              handleUpdateMadridStationConfig({
+                                animateArrivingNotice: e.target.checked,
+                              })
+                            }
+                            className="h-3.5 w-3.5 rounded accent-[#E1251B] cursor-pointer"
+                          />
+                          <span>En movimiento</span>
+                        </label>
+                        {madridStationConfig.animateArrivingNotice && (
+                          <div className="flex items-center gap-1.5 text-xs text-neutral-600">
+                            <input
+                              type="range"
+                              min={16}
+                              max={60}
+                              step={2}
+                              value={madridStationConfig.noticeSpeedColsPerSec}
+                              onChange={(e) =>
+                                handleUpdateMadridStationConfig({
+                                  noticeSpeedColsPerSec: Number(e.target.value),
+                                })
+                              }
+                              aria-label="Velocidad del aviso rojo"
+                              className="w-20 accent-[#E1251B] cursor-pointer"
+                            />
+                            <span className="font-mono-tabular w-12">
+                              {madridStationConfig.noticeSpeedColsPerSec} col/s
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                    <input
+                      id="mad-arr-bot"
+                      type="text"
+                      value={madridStationConfig.arrivingBottomNotice}
+                      onChange={(e) =>
+                        handleUpdateMadridStationConfig({
+                          arrivingBottomNotice: e.target.value,
+                        })
+                      }
+                      placeholder="POR FAVOR, DEJEN SALIR ANTES DE ENTRAR"
+                      className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm font-medium text-neutral-900 focus:border-[#E1251B] focus:outline-none"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* METRO MADRID LCD WORKSPACE */}
+          {system === 'madrid' && madridStyle === 'lcd' && (
             <div className="space-y-6">
               {/* Quick Presets */}
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-neutral-200 pb-4">
@@ -4317,6 +6000,361 @@ export default function App() {
                   placeholder="CORRESPONDENCIA CON LÍNEA 8, LÍNEA 10 Y CERCANIAS RENFE"
                   className="w-full rounded-md border border-neutral-300 bg-white px-3.5 py-2.5 text-sm font-medium text-neutral-900 focus:border-[#0B4DA2] focus:outline-none"
                 />
+              </div>
+            </div>
+          )}
+
+          {/* METROVALENCIA WORKSPACE */}
+          {system === 'valencia' && (
+            <div className="space-y-6">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <h2 className="text-base font-semibold text-neutral-900">
+                    Teleindicador de estación · Metrovalencia
+                  </h2>
+                  <p className="text-xs text-neutral-500 mt-0.5">
+                    Todo el texto en matriz de puntos LED. Marca «Llegando (parpadea)» para que parpadeen tanto el minuto como el bloque de línea y destino.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {VALENCIA_PRESETS.map((preset) => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => {
+                        setValenciaConfig(preset.config);
+                        setValenciaElapsedSec(0);
+                      }}
+                      className="cursor-pointer rounded-md border border-neutral-200 bg-neutral-50 px-2.5 py-1.5 text-xs font-medium text-neutral-700 transition-colors hover:border-neutral-400 hover:bg-neutral-100 whitespace-nowrap shrink-0"
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Reloj, Cabecera y Posición del bloque de hora */}
+              <div className="rounded-lg border border-neutral-200 bg-neutral-50/70 p-4 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <h3 className="text-xs font-semibold uppercase tracking-wide text-neutral-500">
+                    Reloj LED rojo y disposición
+                  </h3>
+                  <div className="flex flex-wrap items-center gap-4">
+                    <label className="inline-flex items-center gap-2 text-xs font-medium text-neutral-700 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={valenciaConfig.useLiveClock}
+                        onChange={(e) =>
+                          handleUpdateValenciaConfig({
+                            useLiveClock: e.target.checked,
+                          })
+                        }
+                        className="h-4 w-4 rounded accent-amber-600 cursor-pointer"
+                      />
+                      <span>Hora actual</span>
+                    </label>
+                    <label className="inline-flex items-center gap-2 text-xs font-medium text-neutral-700 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={valenciaConfig.blinkClockColon}
+                        onChange={(e) =>
+                          handleUpdateValenciaConfig({
+                            blinkClockColon: e.target.checked,
+                          })
+                        }
+                        className="h-4 w-4 rounded accent-amber-600 cursor-pointer"
+                      />
+                      <span>Parpadear «:» del reloj</span>
+                    </label>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                  <div>
+                    <label
+                      htmlFor="val-clock"
+                      className="block text-xs font-medium text-neutral-700 mb-1.5"
+                    >
+                      Reloj superior
+                    </label>
+                    <input
+                      id="val-clock"
+                      type="text"
+                      disabled={valenciaConfig.useLiveClock}
+                      value={valenciaConfig.clockText}
+                      onChange={(e) =>
+                        handleUpdateValenciaConfig({ clockText: e.target.value })
+                      }
+                      placeholder="18:27"
+                      className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm font-medium text-neutral-900 disabled:bg-neutral-100 disabled:text-neutral-500 focus:border-amber-600 focus:outline-none font-mono-tabular"
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="val-header"
+                      className="block text-xs font-medium text-neutral-700 mb-1.5"
+                    >
+                      Título sobre destino
+                    </label>
+                    <input
+                      id="val-header"
+                      type="text"
+                      value={valenciaConfig.headerLabel}
+                      onChange={(e) =>
+                        handleUpdateValenciaConfig({
+                          headerLabel: e.target.value,
+                        })
+                      }
+                      placeholder="Destinació"
+                      className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm font-medium text-neutral-900 focus:border-amber-600 focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <span className="block text-xs font-medium text-neutral-700 mb-1.5">
+                      Bloque de tiempo/minutos
+                    </span>
+                    <div className="inline-flex w-full rounded-md border border-neutral-200 bg-white p-0.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleUpdateValenciaConfig({ timePosition: 'left' })
+                        }
+                        className={`flex-1 cursor-pointer rounded px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                          valenciaConfig.timePosition === 'left'
+                            ? 'bg-neutral-900 text-white'
+                            : 'text-neutral-600 hover:text-neutral-900'
+                        }`}
+                      >
+                        Izquierda
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleUpdateValenciaConfig({ timePosition: 'right' })
+                        }
+                        className={`flex-1 cursor-pointer rounded px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                          valenciaConfig.timePosition === 'right'
+                            ? 'bg-neutral-900 text-white'
+                            : 'text-neutral-600 hover:text-neutral-900'
+                        }`}
+                      >
+                        Derecha (foto)
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Filas de trenes (L + número + destino + tiempo parpadeante) */}
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                {([0, 1] as const).map((idx) => {
+                  const row = valenciaConfig.rows[idx];
+                  return (
+                    <div
+                      key={row.id}
+                      className="rounded-lg border border-neutral-200 bg-neutral-50/70 p-4 space-y-3"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold uppercase tracking-wide text-neutral-500">
+                          {idx === 0 ? 'Primer tren (arriba)' : 'Segundo tren (abajo)'}
+                        </span>
+                        <label className="inline-flex items-center gap-2 text-xs font-medium text-amber-700 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={row.isArriving}
+                            onChange={(e) =>
+                              handleUpdateValenciaRow(idx, {
+                                isArriving: e.target.checked,
+                              })
+                            }
+                            className="h-4 w-4 rounded accent-amber-600 cursor-pointer"
+                          />
+                          <span>Llegando (parpadea)</span>
+                        </label>
+                      </div>
+
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
+                        <div className="sm:col-span-3">
+                          <label
+                            htmlFor={`val-line-${idx}`}
+                            className="block text-xs font-medium text-neutral-700 mb-1"
+                          >
+                            Línea
+                          </label>
+                          <input
+                            id={`val-line-${idx}`}
+                            type="text"
+                            value={row.lineNumber}
+                            onChange={(e) =>
+                              handleUpdateValenciaRow(idx, {
+                                lineNumber: e.target.value,
+                              })
+                            }
+                            placeholder="3"
+                            className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm font-medium text-neutral-900 focus:border-amber-600 focus:outline-none font-mono-tabular"
+                          />
+                        </div>
+
+                        <div className="sm:col-span-6">
+                          <label
+                            htmlFor={`val-dest-${idx}`}
+                            className="block text-xs font-medium text-neutral-700 mb-1"
+                          >
+                            Destinación
+                          </label>
+                          <input
+                            id={`val-dest-${idx}`}
+                            type="text"
+                            value={row.destination}
+                            onChange={(e) =>
+                              handleUpdateValenciaRow(idx, {
+                                destination: e.target.value,
+                              })
+                            }
+                            placeholder="AEROPORT"
+                            className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm font-medium text-neutral-900 focus:border-amber-600 focus:outline-none"
+                          />
+                        </div>
+
+                        <div className="sm:col-span-3">
+                          <label
+                            htmlFor={`val-time-${idx}`}
+                            className="block text-xs font-medium text-neutral-700 mb-1"
+                          >
+                            Min / Hora
+                          </label>
+                          <input
+                            id={`val-time-${idx}`}
+                            type="text"
+                            value={row.timeText}
+                            onChange={(e) =>
+                              handleUpdateValenciaRow(idx, {
+                                timeText: e.target.value,
+                              })
+                            }
+                            placeholder="0 min"
+                            className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm font-medium text-neutral-900 focus:border-amber-600 focus:outline-none font-mono-tabular"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Aviso inferior rojo y pie FGV */}
+              <div className="rounded-lg border border-neutral-200 bg-neutral-50/70 p-4 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <label
+                    htmlFor="val-notice"
+                    className="text-xs font-semibold uppercase tracking-wide text-neutral-500"
+                  >
+                    Franja inferior de avisos (LED rojo)
+                  </label>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <div className="inline-flex rounded-md border border-neutral-200 bg-white p-0.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleUpdateValenciaConfig({ animateNotice: false })
+                        }
+                        className={`cursor-pointer rounded px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap ${
+                          !valenciaConfig.animateNotice
+                            ? 'bg-neutral-900 text-white'
+                            : 'text-neutral-600 hover:text-neutral-900'
+                        }`}
+                      >
+                        Fijo
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleUpdateValenciaConfig({ animateNotice: true })
+                        }
+                        className={`cursor-pointer rounded px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap ${
+                          valenciaConfig.animateNotice
+                            ? 'bg-neutral-900 text-white'
+                            : 'text-neutral-600 hover:text-neutral-900'
+                        }`}
+                      >
+                        En movimiento
+                      </button>
+                    </div>
+
+                    {valenciaConfig.animateNotice && (
+                      <div className="flex items-center gap-2 text-xs text-neutral-600">
+                        <label htmlFor="val-notice-speed" className="font-medium">
+                          Velocidad
+                        </label>
+                        <input
+                          id="val-notice-speed"
+                          type="range"
+                          min={16}
+                          max={72}
+                          step={2}
+                          value={valenciaConfig.noticeSpeedColsPerSec}
+                          onChange={(e) =>
+                            handleUpdateValenciaConfig({
+                              noticeSpeedColsPerSec: Number(e.target.value),
+                            })
+                          }
+                          className="w-24 accent-amber-600 cursor-pointer"
+                        />
+                        <span className="font-mono-tabular w-14 text-neutral-700">
+                          {valenciaConfig.noticeSpeedColsPerSec} col/s
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <input
+                  id="val-notice"
+                  type="text"
+                  value={valenciaConfig.noticeText}
+                  onChange={(e) =>
+                    handleUpdateValenciaConfig({ noticeText: e.target.value })
+                  }
+                  placeholder="Sense avisos nous de moment."
+                  className="w-full rounded-md border border-neutral-300 bg-white px-3.5 py-2.5 text-sm font-medium text-neutral-900 focus:border-amber-600 focus:outline-none"
+                />
+
+                <div className="grid grid-cols-1 gap-4 pt-1 sm:grid-cols-3 items-end">
+                  <div className="sm:col-span-2">
+                    <label
+                      htmlFor="val-footer"
+                      className="block text-xs font-medium text-neutral-700 mb-1"
+                    >
+                      Texto inferior del operador
+                    </label>
+                    <input
+                      id="val-footer"
+                      type="text"
+                      value={valenciaConfig.footerText}
+                      onChange={(e) =>
+                        handleUpdateValenciaConfig({ footerText: e.target.value })
+                      }
+                      placeholder="Ferrocarrils de la Generalitat Valenciana"
+                      className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm font-medium text-neutral-900 focus:border-amber-600 focus:outline-none"
+                    />
+                  </div>
+                  <label className="inline-flex items-center gap-2 text-xs font-medium text-neutral-700 cursor-pointer pb-2">
+                    <input
+                      type="checkbox"
+                      checked={valenciaConfig.showFgvLogo}
+                      onChange={(e) =>
+                        handleUpdateValenciaConfig({
+                          showFgvLogo: e.target.checked,
+                        })
+                      }
+                      className="h-4 w-4 rounded accent-amber-600 cursor-pointer"
+                    />
+                    <span>Mostrar icono FGV</span>
+                  </label>
+                </div>
               </div>
             </div>
           )}
@@ -5127,7 +7165,14 @@ export default function App() {
           </button>
 
           <div className="w-full max-w-[1400px]">
-            {system === 'atocha' ? (
+            {system === 'valencia' ? (
+              <MetrovalenciaCanvas
+                config={valenciaConfig}
+                elapsedSec={valenciaElapsedSec}
+                withFrame={valenciaWithFrame}
+                className="w-full max-w-[1040px] mx-auto"
+              />
+            ) : system === 'atocha' ? (
               <AtochaCercaniasCanvas
                 config={atochaConfig}
                 elapsedSec={atochaElapsedSec}
@@ -5135,12 +7180,21 @@ export default function App() {
                 className="w-full max-w-[1040px] mx-auto"
               />
             ) : system === 'adif' ? (
-              <AdifAltaVelocidadCanvas
-                config={adifConfig}
-                elapsedSec={adifElapsedSec}
-                withFrame={adifWithFrame}
-                className="w-full max-w-[1160px] mx-auto"
-              />
+              adifStyle === 'classic' ? (
+                <AdifYellowBoardCanvas
+                  config={adifYellowConfig}
+                  elapsedSec={adifYellowElapsedSec}
+                  withFrame={adifWithFrame}
+                  className="w-full max-w-[1040px] mx-auto"
+                />
+              ) : (
+                <AdifAltaVelocidadCanvas
+                  config={adifConfig}
+                  elapsedSec={adifElapsedSec}
+                  withFrame={adifWithFrame}
+                  className="w-full max-w-[1160px] mx-auto"
+                />
+              )
             ) : system === 'renfe' ? (
               <RenfeMediaDistanciaCanvas
                 config={renfeConfig}
@@ -5149,12 +7203,21 @@ export default function App() {
                 className="w-full max-w-[920px] mx-auto"
               />
             ) : system === 'madrid' ? (
-              <MetroMadridCanvas
-                config={madridConfig}
-                elapsedSec={madridElapsedSec}
-                withFrame={madridWithFrame}
-                className="w-full max-w-[920px] mx-auto"
-              />
+              madridStyle === 'station' ? (
+                <MetroMadridStationCanvas
+                  config={madridStationConfig}
+                  elapsedSec={madridStationElapsedSec}
+                  withFrame={madridWithFrame}
+                  className="w-full max-w-[1160px] mx-auto"
+                />
+              ) : (
+                <MetroMadridCanvas
+                  config={madridConfig}
+                  elapsedSec={madridElapsedSec}
+                  withFrame={madridWithFrame}
+                  className="w-full max-w-[920px] mx-auto"
+                />
+              )
             ) : (
               <LedBoardCanvas
                 grid={built.grid}

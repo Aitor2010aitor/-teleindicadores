@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { ArrayBufferTarget, Muxer } from 'mp4-muxer';
+import { buildAtochaDotMatrix } from '../utils/atochaDotFont';
 
 export interface AtochaCercaniasConfig {
   showLogo: boolean;
@@ -17,35 +18,17 @@ export interface AtochaCercaniasConfig {
 }
 
 const CERCANIAS_RED = '#E21A22';
-const HEADER_WHITE = '#ECEEF0';
-const LED_GREEN = '#95DC28';
-const LED_AMBER = '#F28E2A';
+const HEADER_WHITE = '#EBEDF0';
+const LED_GREEN = '#97E226';
+const LED_AMBER = '#F08A24';
 
-// Reusable offscreen bitmap canvas for crisp dot-matrix sampling
-let sharedMaskCanvas: HTMLCanvasElement | null = null;
-function getMaskCanvas(w: number, h: number): HTMLCanvasElement {
-  if (!sharedMaskCanvas) {
-    sharedMaskCanvas = document.createElement('canvas');
-  }
-  if (sharedMaskCanvas.width !== w) sharedMaskCanvas.width = w;
-  if (sharedMaskCanvas.height !== h) sharedMaskCanvas.height = h;
-  return sharedMaskCanvas;
-}
-
-function measureBitmapTextCols(text: string, fontSizePx: number): number {
-  const clean = text.trim();
-  if (!clean) return 0;
-  const c = getMaskCanvas(16, 16);
-  const ctx = c.getContext('2d');
-  if (!ctx) return clean.length * 8;
-  ctx.font = `700 ${fontSizePx}px "Plus Jakarta Sans", Arial, sans-serif`;
-  return Math.ceil(ctx.measureText(clean).width);
-}
+const AMBER_VIEWPORT_COLS = 224;
+const AMBER_LOOP_GAP_COLS = 36;
 
 export function getAtochaLine2TotalCols(config: AtochaCercaniasConfig): number {
-  const textCols = measureBitmapTextCols(config.line2Text.toUpperCase(), 12.5);
-  const viewportCols = 164;
-  return Math.max(viewportCols + 24, viewportCols + textCols + 28);
+  const { totalCols } = buildAtochaDotMatrix(config.line2Text.trim(), 'amber', 2);
+  if (totalCols <= 0) return AMBER_VIEWPORT_COLS + 40;
+  return AMBER_VIEWPORT_COLS + totalCols + AMBER_LOOP_GAP_COLS;
 }
 
 export function getAtochaCycleDurationSec(config: AtochaCercaniasConfig): number {
@@ -70,16 +53,16 @@ function drawCercaniasLogo(
   ctx.arc(cx, cy, radius, 0, Math.PI * 2);
   ctx.fill();
 
-  // White tilted open "C" mark (gap facing top-left ~10:30)
+  // White tilted open "C" with crisp flat radial cuts (no puffy round caps)
   ctx.strokeStyle = '#FFFFFF';
-  ctx.lineWidth = radius * 0.4;
-  ctx.lineCap = 'round';
+  ctx.lineWidth = radius * 0.34;
+  ctx.lineCap = 'butt';
   ctx.beginPath();
   ctx.arc(
     cx,
     cy,
-    radius * 0.52,
-    (-86 * Math.PI) / 180,
+    radius * 0.51,
+    (-82 * Math.PI) / 180,
     (176 * Math.PI) / 180,
     false
   );
@@ -87,9 +70,10 @@ function drawCercaniasLogo(
   ctx.restore();
 }
 
-function drawDotMatrixLine(options: {
+function drawDotMatrixGrid(options: {
   ctx: CanvasRenderingContext2D;
   text: string;
+  variant: 'green' | 'amber';
   originX: number;
   originY: number;
   cols: number;
@@ -97,15 +81,14 @@ function drawDotMatrixLine(options: {
   step: number;
   dotRadius: number;
   color: string;
-  fontSizePx: number;
-  baselineRow: number;
+  unlitColor: string;
   align?: 'left' | 'center';
-  scrollOffsetCols?: number;
-  dimUnlit?: boolean;
+  startOffsetCol?: number;
 }) {
   const {
     ctx,
     text,
+    variant,
     originX,
     originY,
     cols,
@@ -113,87 +96,79 @@ function drawDotMatrixLine(options: {
     step,
     dotRadius,
     color,
-    fontSizePx,
-    baselineRow,
+    unlitColor,
     align = 'left',
-    scrollOffsetCols = 0,
-    dimUnlit = true,
+    startOffsetCol = 0,
   } = options;
 
-  const mask = getMaskCanvas(cols, rows);
-  const mCtx = mask.getContext('2d', { willReadFrequently: true });
-  if (!mCtx) return;
+  const { grid, totalCols } = buildAtochaDotMatrix(text, variant, 2);
 
-  mCtx.clearRect(0, 0, cols, rows);
-  if (text.length > 0) {
-    mCtx.fillStyle = '#FFFFFF';
-    mCtx.font = `700 ${fontSizePx}px "Plus Jakarta Sans", Arial, sans-serif`;
-    mCtx.textBaseline = 'alphabetic';
+  let textStartCol = 0;
+  if (align === 'center') {
+    textStartCol = Math.floor((cols - totalCols) / 2);
+  } else {
+    textStartCol = startOffsetCol;
+  }
 
-    if (align === 'center') {
-      mCtx.textAlign = 'center';
-      mCtx.fillText(text, cols / 2, baselineRow, cols - 2);
-    } else {
-      mCtx.textAlign = 'left';
-      if (scrollOffsetCols !== 0) {
-        mCtx.fillText(text, cols - scrollOffsetCols, baselineRow);
-      } else {
-        mCtx.fillText(text, 1, baselineRow, cols - 2);
+  const isLit = (r: number, c: number): boolean => {
+    const srcCol = c - textStartCol;
+    if (srcCol < 0 || srcCol >= totalCols) return false;
+    return grid[r]?.[srcCol] ?? false;
+  };
+
+  ctx.save();
+
+  // 1. Subtle unlit LED sockets (only faint physical dot grid)
+  ctx.fillStyle = unlitColor;
+  const unlitR = dotRadius * 0.82;
+  ctx.beginPath();
+  for (let r = 0; r < rows; r++) {
+    const cy = originY + r * step + dotRadius;
+    for (let c = 0; c < cols; c++) {
+      if (!isLit(r, c)) {
+        const cx = originX + c * step + dotRadius;
+        ctx.moveTo(cx + unlitR, cy);
+        ctx.arc(cx, cy, unlitR, 0, Math.PI * 2);
       }
     }
   }
+  ctx.fill();
 
-  const imgData = mCtx.getImageData(0, 0, cols, rows).data;
-
-  ctx.save();
-  // Subtle unlit LED matrix sockets
-  if (dimUnlit) {
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.032)';
+  // 2. Soft phosphor halo around lit LEDs
+  if (totalCols > 0) {
+    ctx.fillStyle = color;
+    ctx.globalAlpha = 0.2;
+    const haloR = dotRadius * 1.5;
+    ctx.beginPath();
     for (let r = 0; r < rows; r++) {
       const cy = originY + r * step + dotRadius;
       for (let c = 0; c < cols; c++) {
-        const idx = (r * cols + c) * 4 + 3;
-        if (imgData[idx] < 95) {
+        if (isLit(r, c)) {
           const cx = originX + c * step + dotRadius;
-          ctx.beginPath();
-          ctx.arc(cx, cy, dotRadius * 0.86, 0, Math.PI * 2);
-          ctx.fill();
+          ctx.moveTo(cx + haloR, cy);
+          ctx.arc(cx, cy, haloR, 0, Math.PI * 2);
         }
       }
     }
-  }
+    ctx.fill();
 
-  // Soft LED ambient halo for lit dots
-  ctx.fillStyle = color;
-  ctx.globalAlpha = 0.22;
-  for (let r = 0; r < rows; r++) {
-    const cy = originY + r * step + dotRadius;
-    for (let c = 0; c < cols; c++) {
-      const idx = (r * cols + c) * 4 + 3;
-      if (imgData[idx] >= 95) {
-        const cx = originX + c * step + dotRadius;
-        ctx.beginPath();
-        ctx.arc(cx, cy, dotRadius * 1.48, 0, Math.PI * 2);
-        ctx.fill();
+    // 3. Crisp bright LED dot cores
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    for (let r = 0; r < rows; r++) {
+      const cy = originY + r * step + dotRadius;
+      for (let c = 0; c < cols; c++) {
+        if (isLit(r, c)) {
+          const cx = originX + c * step + dotRadius;
+          ctx.moveTo(cx + dotRadius, cy);
+          ctx.arc(cx, cy, dotRadius, 0, Math.PI * 2);
+        }
       }
     }
+    ctx.fill();
   }
 
-  // Crisp bright LED dot cores
-  ctx.globalAlpha = 1;
-  ctx.fillStyle = color;
-  for (let r = 0; r < rows; r++) {
-    const cy = originY + r * step + dotRadius;
-    for (let c = 0; c < cols; c++) {
-      const idx = (r * cols + c) * 4 + 3;
-      if (imgData[idx] >= 95) {
-        const cx = originX + c * step + dotRadius;
-        ctx.beginPath();
-        ctx.arc(cx, cy, dotRadius, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-  }
   ctx.restore();
 }
 
@@ -217,26 +192,31 @@ export function drawAtochaCercaniasToCanvas(
   ctx.save();
   ctx.scale(dpr, dpr);
 
-  // Deep black indicator face
-  ctx.fillStyle = '#040405';
+  // Matte black indicator housing
+  ctx.fillStyle = '#050506';
   ctx.fillRect(0, 0, width, height);
 
-  // Subtle recessed zones matching physical Atocha platform board
-  ctx.fillStyle = '#070806';
+  // Subtle dark recessed LED glass panels
+  ctx.fillStyle = '#020302';
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.035)';
+  ctx.lineWidth = 1;
   ctx.beginPath();
-  ctx.roundRect(44, 158, width - 88, 92, 6);
+  ctx.roundRect(56, 156, width - 112, 92, 6);
   ctx.fill();
+  ctx.stroke();
 
+  ctx.fillStyle = '#030202';
   ctx.beginPath();
-  ctx.roundRect(44, 264, width - 88, 190, 6);
+  ctx.roundRect(56, 264, width - 112, 186, 6);
   ctx.fill();
+  ctx.stroke();
 
-  // 1. Top Header: Cercanías Logo + "Vía 8" + "Próximo tren"
+  // 1. Top Header: Cercanías Logo + "Vía  8" + "Próximo / tren"
   if (config.showLogo) {
-    drawCercaniasLogo(ctx, 118, 84, 46);
+    drawCercaniasLogo(ctx, 130, 88, 44);
   }
 
-  const labelStartX = config.showLogo ? 190 : 62;
+  const labelStartX = config.showLogo ? 202 : 76;
   ctx.save();
   ctx.fillStyle = HEADER_WHITE;
   ctx.textAlign = 'left';
@@ -245,99 +225,107 @@ export function drawAtochaCercaniasToCanvas(
   const trackLabel = config.trackLabel.trim();
   const trackNum = config.trackNumber.trim();
   if (trackLabel) {
-    ctx.fillText(trackLabel, labelStartX, 114);
+    ctx.fillText(trackLabel, labelStartX, 116);
     const labelW = ctx.measureText(trackLabel).width;
     if (trackNum) {
-      ctx.fillText(trackNum, labelStartX + labelW + 34, 114, 240);
+      ctx.fillText(trackNum, labelStartX + labelW + 30, 116, 240);
     }
   } else if (trackNum) {
-    ctx.fillText(trackNum, labelStartX, 114, 300);
+    ctx.fillText(trackNum, labelStartX, 116, 300);
   }
 
-  // Top-right 2-line label ("Próximo" / "tren")
+  // Top-right 2-line label ("Próximo" / "tren") aligned directly above minutes
   ctx.textAlign = 'center';
   ctx.font = '600 31px "Plus Jakarta Sans", Arial, sans-serif';
   const rh1 = config.rightHeaderLine1.trim();
   const rh2 = config.rightHeaderLine2.trim();
   if (rh1 && rh2) {
-    ctx.fillText(rh1, 774, 72, 180);
-    ctx.fillText(rh2, 774, 106, 180);
+    ctx.fillText(rh1, 766, 76, 180);
+    ctx.fillText(rh2, 766, 110, 180);
   } else if (rh1 || rh2) {
-    ctx.fillText(rh1 || rh2, 774, 92, 180);
+    ctx.fillText(rh1 || rh2, 766, 94, 180);
   }
   ctx.restore();
 
-  // 2. Middle Green LED Strip: Destination + Minutes
-  drawDotMatrixLine({
+  // 2. Middle Green LED Strip: Destination (left) + Minutes (right)
+  drawDotMatrixGrid({
     ctx,
-    text: config.destinationText.trim().toUpperCase(),
-    originX: 62,
+    text: config.destinationText.trim(),
+    variant: 'green',
+    originX: 82,
     originY: 168,
     cols: 118,
-    rows: 15,
-    step: 5.0,
-    dotRadius: 2.0,
+    rows: 14,
+    step: 4.9,
+    dotRadius: 1.92,
     color: LED_GREEN,
-    fontSizePx: 12.2,
-    baselineRow: 13.4,
+    unlitColor: 'rgba(120, 165, 50, 0.036)',
     align: 'left',
+    startOffsetCol: 1,
   });
 
   const hideMinutes =
     config.blinkMinutes && Math.floor(elapsedSec * 2) % 2 === 1;
-  drawDotMatrixLine({
+  drawDotMatrixGrid({
     ctx,
-    text: hideMinutes ? '' : config.minutesText.trim().toUpperCase(),
-    originX: 704,
+    text: hideMinutes ? '' : config.minutesText.trim(),
+    variant: 'green',
+    originX: 698,
     originY: 168,
     cols: 28,
-    rows: 15,
-    step: 5.0,
-    dotRadius: 2.0,
+    rows: 14,
+    step: 4.9,
+    dotRadius: 1.92,
     color: LED_GREEN,
-    fontSizePx: 12.5,
-    baselineRow: 13.4,
+    unlitColor: 'rgba(120, 165, 50, 0.036)',
     align: 'center',
   });
 
-  // 3. Bottom Amber/Orange LED Panel: 2 lines
-  drawDotMatrixLine({
+  // 3. Bottom Amber LED Panel: 2 high-density rows
+  drawDotMatrixGrid({
     ctx,
-    text: config.line1Text.trim().toUpperCase(),
-    originX: 62,
-    originY: 274,
-    cols: 166,
-    rows: 16,
-    step: 5.0,
-    dotRadius: 2.0,
+    text: config.line1Text.trim(),
+    variant: 'amber',
+    originX: 82,
+    originY: 281,
+    cols: AMBER_VIEWPORT_COLS,
+    rows: 18,
+    step: 3.55,
+    dotRadius: 1.28,
     color: LED_AMBER,
-    fontSizePx: 12.8,
-    baselineRow: 13.5,
+    unlitColor: 'rgba(185, 110, 40, 0.03)',
     align: 'left',
+    startOffsetCol: 1,
   });
 
-  const line2Upper = config.line2Text.trim().toUpperCase();
-  let scrollCols = 0;
-  if (config.animateLine2 && line2Upper.length > 0) {
+  const line2Clean = config.line2Text.trim();
+  let line2StartCol = 1;
+  if (config.animateLine2 && line2Clean.length > 0) {
     const speed = Math.max(8, config.line2SpeedColsPerSec || 26);
-    const totalCols = getAtochaLine2TotalCols(config);
-    scrollCols = Math.floor((elapsedSec * speed) % totalCols);
+    const { totalCols: textCols } = buildAtochaDotMatrix(line2Clean, 'amber', 2);
+    const totalLoopCols = AMBER_VIEWPORT_COLS + textCols + AMBER_LOOP_GAP_COLS;
+    // Start already populated across the line at t = 0 so initial view & loop start look natural
+    const initialScrollCols = Math.min(AMBER_VIEWPORT_COLS - 4, textCols + 12);
+    const scrollCols = Math.floor(
+      (initialScrollCols + elapsedSec * speed) % totalLoopCols
+    );
+    line2StartCol = AMBER_VIEWPORT_COLS - scrollCols;
   }
 
-  drawDotMatrixLine({
+  drawDotMatrixGrid({
     ctx,
-    text: line2Upper,
-    originX: 62,
-    originY: 364,
-    cols: 166,
-    rows: 16,
-    step: 5.0,
-    dotRadius: 2.0,
+    text: line2Clean,
+    variant: 'amber',
+    originX: 82,
+    originY: 363,
+    cols: AMBER_VIEWPORT_COLS,
+    rows: 18,
+    step: 3.55,
+    dotRadius: 1.28,
     color: LED_AMBER,
-    fontSizePx: 12.8,
-    baselineRow: 13.5,
+    unlitColor: 'rgba(185, 110, 40, 0.03)',
     align: 'left',
-    scrollOffsetCols: scrollCols,
+    startOffsetCol: line2StartCol,
   });
 
   ctx.restore();
@@ -544,7 +532,7 @@ export function AtochaCercaniasCanvas({
       <div
         className={`rounded-[26px] bg-gradient-to-b from-[#1A1B1E] to-[#0D0E10] p-4 sm:p-6 shadow-[0_24px_48px_-16px_rgba(0,0,0,0.65)] ring-1 ring-neutral-700/80 ${className}`}
       >
-        <div className="overflow-hidden rounded-xl ring-1 ring-neutral-800 bg-[#040405]">
+        <div className="overflow-hidden rounded-xl ring-1 ring-neutral-800 bg-[#050506]">
           <canvas
             ref={canvasRef}
             className="block w-full h-auto"
@@ -557,7 +545,7 @@ export function AtochaCercaniasCanvas({
 
   return (
     <div
-      className={`overflow-hidden rounded-xl border border-neutral-800 bg-[#040405] ${className}`}
+      className={`overflow-hidden rounded-xl border border-neutral-800 bg-[#050506] ${className}`}
     >
       <canvas
         ref={canvasRef}
