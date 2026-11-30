@@ -32,7 +32,7 @@ export function Inicio({
   onTema: () => void;
 }) {
   return (
-    <div data-fondo className="flex min-h-screen flex-col bg-[#F3F4F6] text-neutral-900">
+    <div data-fondo data-tour-root className="flex min-h-screen flex-col bg-[#F3F4F6] text-neutral-900">
       <header className="mx-auto flex w-full max-w-[1000px] items-center justify-between px-4 py-4 sm:px-6">
         <span className="text-lg font-bold tracking-tight">MetroLED</span>
         <div className="flex items-center gap-2">
@@ -61,10 +61,11 @@ export function Inicio({
         </h1>
         <p className="mt-2 text-center text-neutral-600">Elige una opción para empezar.</p>
 
-        <div className="mt-10 grid gap-4 sm:grid-cols-2">
+        <div data-tour="inicio-opciones" className="mt-10 grid gap-4 sm:grid-cols-2">
           {OPCIONES.map((o) => (
             <button
               key={o.id}
+              data-tour={`inicio-${o.id}`}
               type="button"
               onClick={() => onElegir(o.id)}
               className="group flex min-h-[150px] cursor-pointer flex-col justify-between rounded-2xl p-6 text-left shadow-sm ring-1 ring-black/10 transition-transform hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600"

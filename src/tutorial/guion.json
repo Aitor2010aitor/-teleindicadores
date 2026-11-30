@@ -10,8 +10,8 @@
       "pasos": [
         {
           "id": "bienvenida",
-          "objetivo": null,
-          "accion": "system:madrid",
+          "objetivo": "inicio-opciones",
+          "accion": "inicio:si",
           "frases": [
             {
               "id": "p01a",
@@ -19,22 +19,47 @@
             },
             {
               "id": "p01b",
-              "texto": "En un minuto te enseño a crear tu propio teleindicador, paso a paso."
+              "texto": "En un minuto te enseño a crear tu propio teleindicador, paso a paso. Empezamos por la pantalla de inicio."
+            }
+          ]
+        },
+        {
+          "id": "elegir-indicador",
+          "objetivo": "inicio-opciones",
+          "accion": "inicio:si",
+          "frases": [
+            {
+              "id": "p01c",
+              "texto": "Mira, aquí tienes que elegir una de estas cuatro opciones: Adif, Renfe, Metrovalencia o Metro de Madrid."
+            },
+            {
+              "id": "p01d",
+              "texto": "Pulsa el logo del indicador que quieras hacer, y entrarás directo a su editor."
+            },
+            {
+              "id": "p01e",
+              "texto": "Yo elijo Metro de Madrid, como ejemplo.",
+              "demo": [
+                {
+                  "tipo": "clic",
+                  "objetivo": "inicio-madrid"
+                }
+              ]
             }
           ]
         },
         {
           "id": "sistemas",
           "objetivo": "sistemas",
-          "accion": "system:madrid",
+          "accion": "inicio:no;system:madrid",
           "frases": [
             {
               "id": "p02a",
-              "texto": "Arriba eliges el tipo de indicador que quieres crear."
+              "texto": "Esto es el editor. Ya hemos entrado en Metro de Madrid, como ejemplo."
             },
             {
               "id": "p02b",
-              "texto": "Tienes las salidas de Adif, el andén de Atocha, Renfe Media Distancia, Metro de Madrid y Metrovalencia."
+              "texto": "Desde esta barra puedes cambiar de indicador cuando quieras, y el logo de MetroLED te devuelve a la pantalla de inicio."
             }
           ]
         },

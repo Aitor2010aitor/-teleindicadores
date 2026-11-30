@@ -1526,6 +1526,9 @@ export default function App() {
   const [tutorialSignal, setTutorialSignal] = useState(0);
   const [verCreditos, setVerCreditos] = useState(false);
   const [inicio, setInicio] = useState(true);
+  const inicioRef = useRef(true);
+  inicioRef.current = inicio;
+  const inicioAntesRef = useRef(true);
   const [temaOscuro, setTemaOscuro] = useState<boolean>(() => {
     try {
       const g = localStorage.getItem('metroled.tema');
@@ -1566,7 +1569,7 @@ export default function App() {
 
   const handleTutorialStart = useCallback(() => {
     tutorialSnapshotRef.current = tutorialStateRef.current ? { ...tutorialStateRef.current } : null;
-    setInicio(false);
+    inicioAntesRef.current = inicioRef.current;
   }, []);
 
   const handleTutorialAction = useCallback(
@@ -1575,7 +1578,11 @@ export default function App() {
       for (const parte of accion.split(';')) {
         const [clave, valor] = parte.trim().split(':');
         if (clave === 'restore') restoreTutorialSnapshot();
-        else if (clave === 'system') setSystem(valor as BoardSystem);
+        else if (clave === 'inicio') setInicio(valor === 'si');
+        else if (clave === 'system') {
+          setSystem(valor as BoardSystem);
+          setInicio(false);
+        }
         else if (clave === 'adifStyle') setAdifStyle(valor as AdifStyle);
         else if (clave === 'madridStyle') setMadridStyle(valor as MadridStyle);
         else if (clave === 'mode') setMode(valor as WorkspaceMode);
@@ -1587,6 +1594,7 @@ export default function App() {
 
   const handleTutorialEnd = useCallback(() => {
     restoreTutorialSnapshot();
+    setInicio(inicioAntesRef.current);
     tutorialSnapshotRef.current = null;
   }, [restoreTutorialSnapshot]);
 
@@ -3055,6 +3063,7 @@ export default function App() {
           }}
         />
         <Tutorial
+          key="tutorial"
           startSignal={tutorialSignal}
           onStart={handleTutorialStart}
           onAction={handleTutorialAction}
@@ -7683,6 +7692,7 @@ export default function App() {
       )}
     </div>
     <Tutorial
+      key="tutorial"
       startSignal={tutorialSignal}
       onStart={handleTutorialStart}
       onAction={handleTutorialAction}
