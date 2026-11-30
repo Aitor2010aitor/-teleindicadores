@@ -21,4 +21,4 @@ Desarrollado con la ayuda de **Claude** (Anthropic), que programó el tutorial g
 
 ## Web publicada
 
-https://aitor2010aitor.github.io/teledicadores-/
+https://aitor2010aitor.github.io/-teleindicadores/

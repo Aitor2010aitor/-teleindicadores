@@ -1,5 +1,5 @@
 # Publica la web en GitHub Pages cada vez que se sube algo a main.
-# Dirección: https://aitor2010aitor.github.io/teledicadores-/
+# Dirección: https://aitor2010aitor.github.io/-teleindicadores/
 name: Publicar en GitHub Pages
 
 on:
