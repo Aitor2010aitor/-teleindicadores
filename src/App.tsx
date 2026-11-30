@@ -50,7 +50,25 @@ import {
   sceneToRenderLayers,
   SequenceScene,
 } from './utils/exportBatchAndVideo';
+import {
+  exportMetroMadridToMp4,
+  exportMetroMadridToPngBlob,
+  getMadridTickerTotalTravel,
+  MadridActiveStop,
+  MadridDirection,
+  MetroMadridCanvas,
+  MetroMadridConfig,
+} from './components/MetroMadridCanvas';
+import {
+  exportRenfeMdToMp4,
+  exportRenfeMdToPngBlob,
+  getRenfeCycleDurationSec,
+  RenfeMdConfig,
+  RenfeMediaDistanciaCanvas,
+  RenfeScreenMode,
+} from './components/RenfeMediaDistanciaCanvas';
 
+type BoardSystem = 'renfe' | 'madrid' | 'led';
 type WorkspaceMode = 'simple' | 'video' | 'batch';
 type WidthPreset = 'auto' | '97' | '72' | '128';
 type BatchArrowOverride = 'inherit' | 'both' | 'none';
@@ -83,6 +101,203 @@ const INITIAL_BATCH_ITEMS: BatchRow[] = [
   { id: 'b-2', text: 'SAGRADA FAMÍLIA', arrowOverride: 'inherit' },
   { id: 'b-3', text: 'PL. CATALUNYA', arrowOverride: 'inherit' },
 ];
+
+interface MadridPreset {
+  id: string;
+  label: string;
+  config: Partial<MetroMadridConfig>;
+}
+
+const MADRID_PRESETS: MadridPreset[] = [
+  {
+    id: 'l6-nuevos-ministerios',
+    label: 'L6 Nuevos Ministerios',
+    config: {
+      clockText: '09:31',
+      topStation: 'CUATRO CAMINOS',
+      middleStation: 'NUEVOS MINISTERIOS',
+      bottomStation: 'REPÚBLICA ARGENTINA',
+      activeStop: 'middle',
+      direction: 'up',
+      bottomTickerText: 'CORRESPONDENCIA CON LÍNEA 8, LÍNEA 10 Y CERCANIAS RENFE',
+    },
+  },
+  {
+    id: 'l1-sol',
+    label: 'L1 Sol',
+    config: {
+      clockText: '10:15',
+      topStation: 'GRAN VÍA',
+      middleStation: 'SOL',
+      bottomStation: 'TIRSO DE MOLINA',
+      activeStop: 'middle',
+      direction: 'up',
+      bottomTickerText: 'CORRESPONDENCIA CON LÍNEA 2, LÍNEA 3 Y CERCANIAS RENFE',
+    },
+  },
+  {
+    id: 'l3-moncloa',
+    label: 'L3 Moncloa',
+    config: {
+      clockText: '18:42',
+      topStation: 'MONCLOA',
+      middleStation: 'ARGÜELLES',
+      bottomStation: 'VENTURA RODRÍGUEZ',
+      activeStop: 'top',
+      direction: 'up',
+      bottomTickerText: 'CORRESPONDENCIA CON LÍNEA 6 E INTERCAMBIADOR DE AUTOBUSES',
+    },
+  },
+  {
+    id: 'l10-tribunal',
+    label: 'L10 Tribunal',
+    config: {
+      clockText: '20:08',
+      topStation: 'ALONSO MARTÍNEZ',
+      middleStation: 'TRIBUNAL',
+      bottomStation: 'PLAZA DE ESPAÑA',
+      activeStop: 'middle',
+      direction: 'down',
+      bottomTickerText: 'CORRESPONDENCIA CON LÍNEA 1 · PRÓXIMA ESTACIÓN PLAZA DE ESPAÑA',
+    },
+  },
+];
+
+function createDefaultMadridConfig(): MetroMadridConfig {
+  return {
+    clockText: '09:31',
+    useLiveClock: false,
+    logoText: 'Metro',
+    topStation: 'CUATRO CAMINOS',
+    middleStation: 'NUEVOS MINISTERIOS',
+    bottomStation: 'REPÚBLICA ARGENTINA',
+    activeStop: 'middle',
+    direction: 'up',
+    bottomTickerText: 'CORRESPONDENCIA CON LÍNEA 8, LÍNEA 10 Y CERCANIAS RENFE',
+    tickerSpeedPxPerSec: 120,
+    animateTicker: true,
+    animateArrow: true,
+  };
+}
+
+interface RenfePreset {
+  id: string;
+  label: string;
+  config: Partial<RenfeMdConfig>;
+}
+
+const RENFE_PRESETS: RenfePreset[] = [
+  {
+    id: 'md-sants-final',
+    label: 'R11 Barcelona Sants (Final)',
+    config: {
+      temperatureText: '+21°C',
+      clockText: '14:59',
+      serviceLabel: 'Media Distancia',
+      screenMode: 'next-stop',
+      headerLine1: 'Propera parada:',
+      headerLine2: 'Próxima parada:',
+      stationName: 'BARCELONA SANTS',
+      tickerText: 'Final de trajecte   Final de trayecto',
+      animateTicker: true,
+      destLabel1: 'Destinació',
+      destLabel2: 'Destino',
+      destinationText: 'R11BARCELONA',
+      coachLabel1: 'Cotxe',
+      coachLabel2: 'Coche',
+      coachNumber: '1',
+    },
+  },
+  {
+    id: 'r11-celra',
+    label: 'R11 Celrà · Cerbère',
+    config: {
+      temperatureText: '+21°C',
+      clockText: '16:56',
+      serviceLabel: 'Media Distancia',
+      screenMode: 'next-stop',
+      headerLine1: 'Propera parada:',
+      headerLine2: 'Próxima parada:',
+      stationName: 'CELRÀ',
+      tickerText: '',
+      animateTicker: false,
+      destLabel1: 'Destinació',
+      destLabel2: 'Destino',
+      destinationText: 'R11 CERBÈRE',
+      coachLabel1: 'Cotxe',
+      coachLabel2: 'Coche',
+      coachNumber: '1',
+    },
+  },
+  {
+    id: 'md-avila',
+    label: 'MD Ávila · Salamanca',
+    config: {
+      temperatureText: '+18°C',
+      clockText: '11:25',
+      serviceLabel: 'Media Distancia',
+      screenMode: 'next-stop',
+      headerLine1: '',
+      headerLine2: 'Próxima parada:',
+      stationName: 'ÁVILA',
+      tickerText: 'Correspondencia con trenes Regionales',
+      animateTicker: true,
+      destLabel1: '',
+      destLabel2: 'Destino',
+      destinationText: 'MD SALAMANCA',
+      coachLabel1: '',
+      coachLabel2: 'Coche',
+      coachNumber: '1',
+    },
+  },
+  {
+    id: 'md-cadiz',
+    label: 'MD Jerez · Cádiz',
+    config: {
+      temperatureText: '+27°C',
+      clockText: '13:40',
+      serviceLabel: 'Media Distancia',
+      screenMode: 'next-stop',
+      headerLine1: '',
+      headerLine2: 'Próxima parada:',
+      stationName: 'JEREZ DE LA FRONTERA',
+      tickerText: 'Final de trayecto en Cádiz',
+      animateTicker: true,
+      destLabel1: '',
+      destLabel2: 'Destino',
+      destinationText: 'MD CÁDIZ',
+      coachLabel1: '',
+      coachLabel2: 'Coche',
+      coachNumber: '3',
+    },
+  },
+];
+
+function createDefaultRenfeConfig(): RenfeMdConfig {
+  return {
+    temperatureText: '+21°C',
+    clockText: '14:59',
+    useLiveClock: false,
+    serviceLabel: 'Media Distancia',
+    screenMode: 'next-stop',
+    headerLine1: 'Propera parada:',
+    headerLine2: 'Próxima parada:',
+    stationName: 'BARCELONA SANTS',
+    speedKmh: 140,
+    customLine1: 'Benvinguts a Renfe',
+    customLine2: 'MEDIA DISTANCIA',
+    destLabel1: 'Destinació',
+    destLabel2: 'Destino',
+    destinationText: 'R11BARCELONA',
+    coachLabel1: 'Cotxe',
+    coachLabel2: 'Coche',
+    coachNumber: '1',
+    blinkClockColon: false,
+    tickerText: 'Final de trajecte   Final de trayecto',
+    animateTicker: true,
+    tickerSpeedPxPerSec: 115,
+  };
+}
 
 const DIRECTION_OPTIONS: {
   value: ArrowDirection;
@@ -424,7 +639,24 @@ function ItemRowEditor({
 }
 
 export default function App() {
+  const [system, setSystem] = useState<BoardSystem>('renfe');
   const [mode, setMode] = useState<WorkspaceMode>('simple');
+
+  // Renfe Media Distancia LCD mode state
+  const [renfeConfig, setRenfeConfig] = useState<RenfeMdConfig>(
+    createDefaultRenfeConfig
+  );
+  const [renfeElapsedSec, setRenfeElapsedSec] = useState(0);
+  const [renfePlaying, setRenfePlaying] = useState(true);
+  const [renfeWithFrame, setRenfeWithFrame] = useState(true);
+
+  // Metro Madrid LCD mode state
+  const [madridConfig, setMadridConfig] = useState<MetroMadridConfig>(
+    createDefaultMadridConfig
+  );
+  const [madridElapsedSec, setMadridElapsedSec] = useState(0);
+  const [madridPlaying, setMadridPlaying] = useState(true);
+  const [madridWithFrame, setMadridWithFrame] = useState(true);
 
   // Simple mode state (supports 1 or multiple simultaneous texts!)
   const [simpleItems, setSimpleItems] = useState<SceneItem[]>(createInitialSimpleItems);
@@ -549,9 +781,69 @@ export default function App() {
     });
   }, [scenes, uppercase, videoCols]);
 
+  const renfeCycleDurationSec = useMemo(
+    () => getRenfeCycleDurationSec(renfeConfig),
+    [renfeConfig]
+  );
+
+  const renfeIsDynamic =
+    renfeConfig.screenMode === 'cycle' ||
+    renfeConfig.blinkClockColon ||
+    (renfeConfig.animateTicker && renfeConfig.tickerText.trim().length > 0);
+
+  // Live playback timer for Renfe Media Distancia mode
+  useEffect(() => {
+    if (system !== 'renfe' || !renfePlaying || !renfeIsDynamic) {
+      return;
+    }
+    let lastNow = performance.now();
+    const timer = window.setInterval(() => {
+      const now = performance.now();
+      const dt = (now - lastNow) / 1000;
+      lastNow = now;
+      setRenfeElapsedSec((prev) => (prev + dt) % Math.max(1, renfeCycleDurationSec));
+    }, 33);
+    return () => window.clearInterval(timer);
+  }, [system, renfePlaying, renfeIsDynamic, renfeCycleDurationSec]);
+
+  const madridCycleDurationSec = useMemo(() => {
+    if (!madridConfig.animateTicker) return 5;
+    const travelPx = getMadridTickerTotalTravel(madridConfig.bottomTickerText, 800);
+    return Math.max(2, travelPx / Math.max(40, madridConfig.tickerSpeedPxPerSec || 120));
+  }, [
+    madridConfig.animateTicker,
+    madridConfig.bottomTickerText,
+    madridConfig.tickerSpeedPxPerSec,
+  ]);
+
+  // Live playback timer for Metro Madrid mode
+  useEffect(() => {
+    if (
+      system !== 'madrid' ||
+      !madridPlaying ||
+      (!madridConfig.animateTicker && !madridConfig.animateArrow)
+    ) {
+      return;
+    }
+    let lastNow = performance.now();
+    const timer = window.setInterval(() => {
+      const now = performance.now();
+      const dt = (now - lastNow) / 1000;
+      lastNow = now;
+      setMadridElapsedSec((prev) => (prev + dt) % Math.max(0.5, madridCycleDurationSec));
+    }, 33);
+    return () => window.clearInterval(timer);
+  }, [
+    system,
+    madridPlaying,
+    madridConfig.animateTicker,
+    madridConfig.animateArrow,
+    madridCycleDurationSec,
+  ]);
+
   // Live playback timer for Simple mode when dynamic
   useEffect(() => {
-    if (mode !== 'simple' || !simpleHasDynamicItem || !simplePlaying) {
+    if (system !== 'led' || mode !== 'simple' || !simpleHasDynamicItem || !simplePlaying) {
       return;
     }
     let lastNow = performance.now();
@@ -562,11 +854,16 @@ export default function App() {
       setSimpleElapsedSec((prev) => (prev + dt) % Math.max(0.5, simpleCycleDurationSec));
     }, 33);
     return () => window.clearInterval(timer);
-  }, [mode, simpleHasDynamicItem, simplePlaying, simpleCycleDurationSec]);
+  }, [system, mode, simpleHasDynamicItem, simplePlaying, simpleCycleDurationSec]);
 
   // Live playback timer for Video Scenes mode
   useEffect(() => {
-    if (mode !== 'video' || !videoPlaying || videoTimeline.totalDurationSec <= 0) {
+    if (
+      system !== 'led' ||
+      mode !== 'video' ||
+      !videoPlaying ||
+      videoTimeline.totalDurationSec <= 0
+    ) {
       return;
     }
     let lastNow = performance.now();
@@ -580,7 +877,7 @@ export default function App() {
       });
     }, 33);
     return () => window.clearInterval(timer);
-  }, [mode, videoPlaying, videoTimeline.totalDurationSec]);
+  }, [system, mode, videoPlaying, videoTimeline.totalDurationSec]);
 
   // Arrow blink timer for Simple/Batch modes
   useEffect(() => {
@@ -593,7 +890,7 @@ export default function App() {
         ? 'none'
         : globalArrowPlacement;
 
-    if (mode === 'video' || !blinkArrows || activeArrows === 'none') {
+    if (system !== 'led' || mode === 'video' || !blinkArrows || activeArrows === 'none') {
       setBlinkOff(false);
       return;
     }
@@ -601,7 +898,7 @@ export default function App() {
       setBlinkOff((prev) => !prev);
     }, 500);
     return () => window.clearInterval(timer);
-  }, [mode, blinkArrows, globalArrowPlacement, activeBatchItem]);
+  }, [system, mode, blinkArrows, globalArrowPlacement, activeBatchItem]);
 
   useEffect(() => {
     if (!isFullscreen) return;
@@ -793,6 +1090,26 @@ export default function App() {
 
   const handleDownloadPng = async () => {
     setActionError(null);
+    if (system === 'renfe') {
+      const blob = await exportRenfeMdToPngBlob(renfeConfig, renfeElapsedSec);
+      if (!blob) return;
+      const slug = makeSlug(renfeConfig.stationName || renfeConfig.destinationText);
+      triggerDownload(blob, `renfe-md-${slug}.png`);
+      return;
+    }
+    if (system === 'madrid') {
+      const blob = await exportMetroMadridToPngBlob(madridConfig, madridElapsedSec);
+      if (!blob) return;
+      const slug = makeSlug(
+        madridConfig.activeStop === 'top'
+          ? madridConfig.topStation
+          : madridConfig.activeStop === 'bottom'
+          ? madridConfig.bottomStation
+          : madridConfig.middleStation
+      );
+      triggerDownload(blob, `metro-madrid-${slug}.png`);
+      return;
+    }
     const blob = await exportMatrixToPngBlob(staticPngMatrix.grid, theme, true);
     if (!blob) return;
     triggerDownload(blob, `metro-${currentTitleSlug}.png`);
@@ -801,7 +1118,12 @@ export default function App() {
   const handleCopyPng = async () => {
     setActionError(null);
     try {
-      const blob = await exportMatrixToPngBlob(staticPngMatrix.grid, theme, true);
+      const blob =
+        system === 'renfe'
+          ? await exportRenfeMdToPngBlob(renfeConfig, renfeElapsedSec)
+          : system === 'madrid'
+          ? await exportMetroMadridToPngBlob(madridConfig, madridElapsedSec)
+          : await exportMatrixToPngBlob(staticPngMatrix.grid, theme, true);
       if (!blob || !navigator.clipboard || typeof ClipboardItem === 'undefined') {
         setActionError('Tu navegador no permite copiar imágenes. Usa Descargar PNG.');
         return;
@@ -815,6 +1137,48 @@ export default function App() {
   };
 
   const generateCurrentVideo = async (): Promise<PreviewVideoState> => {
+    if (system === 'renfe') {
+      const result = await exportRenfeMdToMp4({
+        config: renfeConfig,
+        loops: videoLoops,
+        fps: 30,
+        onProgress: (pct) => setMp4Progress(pct),
+      });
+      const url = URL.createObjectURL(result.blob);
+      const slug = makeSlug(renfeConfig.stationName || renfeConfig.destinationText);
+      return {
+        url,
+        blob: result.blob,
+        filename: `renfe-md-${slug}.${result.extension}`,
+        extension: result.extension,
+        durationSec: result.durationSec,
+      };
+    }
+
+    if (system === 'madrid') {
+      const result = await exportMetroMadridToMp4({
+        config: madridConfig,
+        loops: videoLoops,
+        fps: 30,
+        onProgress: (pct) => setMp4Progress(pct),
+      });
+      const url = URL.createObjectURL(result.blob);
+      const slug = makeSlug(
+        madridConfig.activeStop === 'top'
+          ? madridConfig.topStation
+          : madridConfig.activeStop === 'bottom'
+          ? madridConfig.bottomStation
+          : madridConfig.middleStation
+      );
+      return {
+        url,
+        blob: result.blob,
+        filename: `metro-madrid-${slug}.${result.extension}`,
+        extension: result.extension,
+        durationSec: result.durationSec,
+      };
+    }
+
     if (mode === 'video') {
       const result = await exportSequenceToMp4({
         scenes,
@@ -1142,7 +1506,41 @@ export default function App() {
     });
   };
 
+  const handleUpdateMadridConfig = (patch: Partial<MetroMadridConfig>) => {
+    setMadridConfig((prev) => ({ ...prev, ...patch }));
+  };
+
+  const handleCycleMadridStop = () => {
+    const order: MadridActiveStop[] = ['bottom', 'middle', 'top'];
+    const currentIdx = order.indexOf(madridConfig.activeStop);
+    const nextIdx =
+      madridConfig.direction === 'up'
+        ? (currentIdx + 1) % order.length
+        : (currentIdx + order.length - 1) % order.length;
+    handleUpdateMadridConfig({ activeStop: order[nextIdx] });
+  };
+
+  const handleUpdateRenfeConfig = (patch: Partial<RenfeMdConfig>) => {
+    setRenfeConfig((prev) => ({ ...prev, ...patch }));
+  };
+
   const handleReset = () => {
+    if (system === 'renfe') {
+      setRenfeConfig(createDefaultRenfeConfig());
+      setRenfeElapsedSec(0);
+      setRenfePlaying(true);
+      setRenfeWithFrame(true);
+      setActionError(null);
+      return;
+    }
+    if (system === 'madrid') {
+      setMadridConfig(createDefaultMadridConfig());
+      setMadridElapsedSec(0);
+      setMadridPlaying(true);
+      setMadridWithFrame(true);
+      setActionError(null);
+      return;
+    }
     setSimpleItems(createInitialSimpleItems());
     setSimpleElapsedSec(0);
     setSimplePlaying(true);
@@ -1161,14 +1559,17 @@ export default function App() {
   };
 
   const showTimelineScrubber =
-    (mode === 'video' && videoTimeline.totalDurationSec > 0) ||
-    (mode === 'simple' && simpleHasDynamicItem);
+    (system === 'renfe' && renfeIsDynamic) ||
+    (system === 'madrid' && (madridConfig.animateTicker || madridConfig.animateArrow)) ||
+    (system === 'led' &&
+      ((mode === 'video' && videoTimeline.totalDurationSec > 0) ||
+        (mode === 'simple' && simpleHasDynamicItem)));
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F3F4F6] text-neutral-900">
       {/* Top Bar: 3-zone contract */}
       <header className="border-b border-neutral-200 bg-white">
-        <div className="mx-auto flex max-w-[1200px] items-center justify-between gap-8 px-4 py-3.5 sm:px-6">
+        <div className="mx-auto flex max-w-[1200px] items-center justify-between gap-6 px-4 py-3.5 sm:px-6">
           <a
             href="#top"
             className="text-lg font-bold tracking-tight text-neutral-900 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600"
@@ -1177,36 +1578,67 @@ export default function App() {
           </a>
 
           <nav
-            aria-label="Ejemplos rápidos"
-            className="hidden md:flex items-center gap-6 text-sm font-medium text-neutral-600"
+            aria-label="Tipo de indicador"
+            className="flex items-center gap-5 sm:gap-7 text-sm font-medium overflow-x-auto"
           >
-            {PRESET_EXAMPLES.slice(0, 4).map((preset) => (
-              <button
-                key={preset}
-                type="button"
-                onClick={() => {
-                  setMode('simple');
-                  setSimpleItems([
-                    {
-                      id: 'simple-1',
-                      kind: 'text',
-                      text: preset,
-                      align: 'center',
-                      offsetCols: 0,
-                      motion: 'static',
-                      speedColsPerSec: 14,
-                    },
-                  ]);
-                }}
-                className="cursor-pointer transition-colors whitespace-nowrap shrink-0 hover:text-neutral-900 hover:underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600"
-              >
-                {preset}
-              </button>
-            ))}
+            <button
+              type="button"
+              onClick={() => setSystem('renfe')}
+              className={`cursor-pointer py-1 transition-colors whitespace-nowrap shrink-0 underline-offset-8 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 ${
+                system === 'renfe'
+                  ? 'text-neutral-950 font-semibold underline decoration-2 decoration-[#7E0063]'
+                  : 'text-neutral-500 hover:text-neutral-900'
+              }`}
+            >
+              Renfe MD
+            </button>
+            <button
+              type="button"
+              onClick={() => setSystem('madrid')}
+              className={`cursor-pointer py-1 transition-colors whitespace-nowrap shrink-0 underline-offset-8 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 ${
+                system === 'madrid'
+                  ? 'text-neutral-950 font-semibold underline decoration-2 decoration-[#E1251B]'
+                  : 'text-neutral-500 hover:text-neutral-900'
+              }`}
+            >
+              Metro Madrid
+            </button>
+            <button
+              type="button"
+              onClick={() => setSystem('led')}
+              className={`cursor-pointer py-1 transition-colors whitespace-nowrap shrink-0 underline-offset-8 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 ${
+                system === 'led'
+                  ? 'text-neutral-950 font-semibold underline decoration-2 decoration-amber-600'
+                  : 'text-neutral-500 hover:text-neutral-900'
+              }`}
+            >
+              Matriz LED
+            </button>
           </nav>
 
           <div className="flex items-center gap-3 shrink-0">
-            {mode === 'batch' ? (
+            {system === 'renfe' ? (
+              <button
+                type="button"
+                onClick={handleDownloadPng}
+                className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-neutral-800 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600"
+              >
+                <Download className="h-4 w-4" aria-hidden="true" />
+                <span>Descargar PNG</span>
+              </button>
+            ) : system === 'madrid' ? (
+              <button
+                type="button"
+                onClick={handleDownloadMp4}
+                disabled={mp4Progress !== null}
+                className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600"
+              >
+                <Film className="h-4 w-4" aria-hidden="true" />
+                <span>
+                  {mp4Progress !== null ? `MP4 ${mp4Progress}%` : 'Descargar MP4'}
+                </span>
+              </button>
+            ) : mode === 'batch' ? (
               <button
                 type="button"
                 onClick={handleDownloadZip}
@@ -1251,59 +1683,69 @@ export default function App() {
         <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-neutral-900 sm:text-3xl text-balance">
-              Indicador LED de metro
+              {system === 'renfe'
+                ? 'Teleindicador Renfe Media Distancia'
+                : system === 'madrid'
+                ? 'Teleindicador Metro de Madrid'
+                : 'Indicador LED de metro'}
             </h1>
             <p className="mt-1 text-sm text-neutral-600 sm:text-base">
-              Pon uno o varios textos a la vez, muévelos a izquierda o derecha, y descarga en PNG, MP4 o ZIP.
+              {system === 'renfe'
+                ? 'Edita la próxima parada, el destino, el número de coche, la temperatura y la hora.'
+                : system === 'madrid'
+                ? 'Edita el reloj, las tres estaciones, el sentido de la flecha y el mensaje inferior en movimiento.'
+                : 'Pon uno o varios textos a la vez, muévelos a izquierda o derecha, y descarga en PNG, MP4 o ZIP.'}
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <div
-              role="tablist"
-              aria-label="Modo de trabajo"
-              className="inline-flex rounded-lg border border-neutral-200 bg-white p-1"
-            >
-              <button
-                role="tab"
-                aria-selected={mode === 'simple'}
-                type="button"
-                onClick={() => setMode('simple')}
-                className={`min-h-[38px] cursor-pointer rounded-md px-3.5 py-1.5 text-sm font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-amber-600 ${
-                  mode === 'simple'
-                    ? 'bg-neutral-900 text-white'
-                    : 'text-neutral-600 hover:text-neutral-900'
-                }`}
+            {system === 'led' && (
+              <div
+                role="tablist"
+                aria-label="Modo de trabajo"
+                className="inline-flex rounded-lg border border-neutral-200 bg-white p-1"
               >
-                Cartel sencillo
-              </button>
-              <button
-                role="tab"
-                aria-selected={mode === 'video'}
-                type="button"
-                onClick={() => setMode('video')}
-                className={`min-h-[38px] cursor-pointer rounded-md px-3.5 py-1.5 text-sm font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-amber-600 ${
-                  mode === 'video'
-                    ? 'bg-neutral-900 text-white'
-                    : 'text-neutral-600 hover:text-neutral-900'
-                }`}
-              >
-                Vídeo por pantallas
-              </button>
-              <button
-                role="tab"
-                aria-selected={mode === 'batch'}
-                type="button"
-                onClick={() => setMode('batch')}
-                className={`min-h-[38px] cursor-pointer rounded-md px-3.5 py-1.5 text-sm font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-amber-600 ${
-                  mode === 'batch'
-                    ? 'bg-neutral-900 text-white'
-                    : 'text-neutral-600 hover:text-neutral-900'
-                }`}
-              >
-                Varios (ZIP)
-              </button>
-            </div>
+                <button
+                  role="tab"
+                  aria-selected={mode === 'simple'}
+                  type="button"
+                  onClick={() => setMode('simple')}
+                  className={`min-h-[38px] cursor-pointer rounded-md px-3.5 py-1.5 text-sm font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-amber-600 ${
+                    mode === 'simple'
+                      ? 'bg-neutral-900 text-white'
+                      : 'text-neutral-600 hover:text-neutral-900'
+                  }`}
+                >
+                  Cartel sencillo
+                </button>
+                <button
+                  role="tab"
+                  aria-selected={mode === 'video'}
+                  type="button"
+                  onClick={() => setMode('video')}
+                  className={`min-h-[38px] cursor-pointer rounded-md px-3.5 py-1.5 text-sm font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-amber-600 ${
+                    mode === 'video'
+                      ? 'bg-neutral-900 text-white'
+                      : 'text-neutral-600 hover:text-neutral-900'
+                  }`}
+                >
+                  Vídeo por pantallas
+                </button>
+                <button
+                  role="tab"
+                  aria-selected={mode === 'batch'}
+                  type="button"
+                  onClick={() => setMode('batch')}
+                  className={`min-h-[38px] cursor-pointer rounded-md px-3.5 py-1.5 text-sm font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-amber-600 ${
+                    mode === 'batch'
+                      ? 'bg-neutral-900 text-white'
+                      : 'text-neutral-600 hover:text-neutral-900'
+                  }`}
+                >
+                  Varios (ZIP)
+                </button>
+              </div>
+            )}
 
             <button
               type="button"
@@ -1316,9 +1758,9 @@ export default function App() {
           </div>
         </div>
 
-        {/* Hero LED Preview Stage */}
+        {/* Hero Preview Stage */}
         <section
-          aria-label="Vista previa del indicador LED"
+          aria-label="Vista previa del indicador"
           className={`rounded-xl border transition-colors ${
             darkStage
               ? 'border-neutral-800 bg-neutral-950 p-5 sm:p-8'
@@ -1326,13 +1768,29 @@ export default function App() {
           }`}
         >
           <div className="mx-auto w-full">
-            <LedBoardCanvas
-              grid={built.grid}
-              theme={theme}
-              withBottomLip={true}
-              withHousing={withHousing}
-              className="w-full"
-            />
+            {system === 'renfe' ? (
+              <RenfeMediaDistanciaCanvas
+                config={renfeConfig}
+                elapsedSec={renfeElapsedSec}
+                withFrame={renfeWithFrame}
+                className="w-full max-w-[740px] mx-auto"
+              />
+            ) : system === 'madrid' ? (
+              <MetroMadridCanvas
+                config={madridConfig}
+                elapsedSec={madridElapsedSec}
+                withFrame={madridWithFrame}
+                className="w-full max-w-[740px] mx-auto"
+              />
+            ) : (
+              <LedBoardCanvas
+                grid={built.grid}
+                theme={theme}
+                withBottomLip={true}
+                withHousing={withHousing}
+                className="w-full"
+              />
+            )}
           </div>
 
           {/* Interactive Timeline Scrubber */}
@@ -1348,7 +1806,11 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() =>
-                        mode === 'video'
+                        system === 'renfe'
+                          ? setRenfePlaying((prev) => !prev)
+                          : system === 'madrid'
+                          ? setMadridPlaying((prev) => !prev)
+                          : mode === 'video'
                           ? setVideoPlaying((prev) => !prev)
                           : setSimplePlaying((prev) => !prev)
                       }
@@ -1358,7 +1820,13 @@ export default function App() {
                           : 'border-neutral-200 bg-neutral-50 text-neutral-800 hover:bg-neutral-100'
                       }`}
                     >
-                      {(mode === 'video' ? videoPlaying : simplePlaying) ? (
+                      {(system === 'renfe'
+                        ? renfePlaying
+                        : system === 'madrid'
+                        ? madridPlaying
+                        : mode === 'video'
+                        ? videoPlaying
+                        : simplePlaying) ? (
                         <>
                           <Pause className="h-3.5 w-3.5" aria-hidden="true" />
                           <span>Pausar</span>
@@ -1374,7 +1842,11 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() =>
-                        mode === 'video'
+                        system === 'renfe'
+                          ? setRenfeElapsedSec(0)
+                          : system === 'madrid'
+                          ? setMadridElapsedSec(0)
+                          : mode === 'video'
                           ? setVideoElapsedSec(0)
                           : setSimpleElapsedSec(0)
                       }
@@ -1388,7 +1860,7 @@ export default function App() {
                       <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
 
-                    {mode === 'video' && videoEval.segment && (
+                    {system === 'led' && mode === 'video' && videoEval.segment && (
                       <span
                         className={`text-xs font-medium truncate max-w-[260px] sm:max-w-md ${
                           darkStage ? 'text-neutral-300' : 'text-neutral-700'
@@ -1405,13 +1877,17 @@ export default function App() {
                       darkStage ? 'text-neutral-400' : 'text-neutral-500'
                     }`}
                   >
-                    {mode === 'video'
+                    {system === 'renfe'
+                      ? `${renfeElapsedSec.toFixed(1)}s / ${renfeCycleDurationSec.toFixed(1)}s`
+                      : system === 'madrid'
+                      ? `${madridElapsedSec.toFixed(1)}s / ${madridCycleDurationSec.toFixed(1)}s`
+                      : mode === 'video'
                       ? `${videoElapsedSec.toFixed(1)}s / ${videoTimeline.totalDurationSec.toFixed(1)}s`
                       : `${simpleElapsedSec.toFixed(1)}s / ${simpleCycleDurationSec.toFixed(1)}s`}
                   </span>
                 </div>
 
-                {mode === 'video' && videoTimeline.segments.length > 0 && (
+                {system === 'led' && mode === 'video' && videoTimeline.segments.length > 0 && (
                   <div
                     aria-label="Fracciones del vídeo"
                     className="flex h-7 w-full overflow-hidden rounded-md border border-neutral-300/60"
@@ -1470,15 +1946,33 @@ export default function App() {
                   aria-label="Posición del vídeo"
                   min={0}
                   max={
-                    mode === 'video'
+                    system === 'renfe'
+                      ? Math.max(0.1, renfeCycleDurationSec)
+                      : system === 'madrid'
+                      ? Math.max(0.1, madridCycleDurationSec)
+                      : mode === 'video'
                       ? Math.max(0.1, videoTimeline.totalDurationSec)
                       : Math.max(0.1, simpleCycleDurationSec)
                   }
                   step={0.05}
-                  value={mode === 'video' ? videoElapsedSec : simpleElapsedSec}
+                  value={
+                    system === 'renfe'
+                      ? renfeElapsedSec
+                      : system === 'madrid'
+                      ? madridElapsedSec
+                      : mode === 'video'
+                      ? videoElapsedSec
+                      : simpleElapsedSec
+                  }
                   onChange={(e) => {
                     const val = Number(e.target.value);
-                    if (mode === 'video') {
+                    if (system === 'renfe') {
+                      setRenfePlaying(false);
+                      setRenfeElapsedSec(val);
+                    } else if (system === 'madrid') {
+                      setMadridPlaying(false);
+                      setMadridElapsedSec(val);
+                    } else if (mode === 'video') {
                       setVideoPlaying(false);
                       setVideoElapsedSec(val);
                     } else {
@@ -1503,15 +1997,37 @@ export default function App() {
                 darkStage ? 'text-neutral-400' : 'text-neutral-600'
               }`}
             >
-              <span className="font-mono-tabular">{built.columns} × 7 LEDs</span>
-              <span aria-hidden="true">·</span>
-              <span>{theme.label}</span>
-              {mode === 'video' && (
+              {system === 'renfe' ? (
                 <>
+                  <span>Renfe Media Distancia</span>
+                  <span aria-hidden="true">·</span>
+                  <span className="font-mono-tabular">800 × 600 px</span>
+                  <span aria-hidden="true">·</span>
+                  <span>Coche {renfeConfig.coachNumber || '1'}</span>
+                </>
+              ) : system === 'madrid' ? (
+                <>
+                  <span>Metro de Madrid</span>
+                  <span aria-hidden="true">·</span>
+                  <span className="font-mono-tabular">800 × 600 px</span>
                   <span aria-hidden="true">·</span>
                   <span className="font-mono-tabular">
-                    {videoTimeline.totalDurationSec.toFixed(1)} s totales
+                    {madridCycleDurationSec.toFixed(1)} s/ciclo
                   </span>
+                </>
+              ) : (
+                <>
+                  <span className="font-mono-tabular">{built.columns} × 7 LEDs</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{theme.label}</span>
+                  {mode === 'video' && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span className="font-mono-tabular">
+                        {videoTimeline.totalDurationSec.toFixed(1)} s totales
+                      </span>
+                    </>
+                  )}
                 </>
               )}
             </div>
@@ -1519,16 +2035,32 @@ export default function App() {
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={() => setWithHousing((prev) => !prev)}
+                onClick={() =>
+                  system === 'renfe'
+                    ? setRenfeWithFrame((prev) => !prev)
+                    : system === 'madrid'
+                    ? setMadridWithFrame((prev) => !prev)
+                    : setWithHousing((prev) => !prev)
+                }
                 className={`inline-flex min-h-[40px] cursor-pointer items-center rounded-lg border px-3.5 py-2 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
                   darkStage
                     ? 'border-neutral-700 bg-neutral-900 text-neutral-200 hover:bg-neutral-800'
-                    : withHousing
+                    : (system === 'renfe'
+                        ? renfeWithFrame
+                        : system === 'madrid'
+                        ? madridWithFrame
+                        : withHousing)
                     ? 'border-neutral-900 bg-neutral-900 text-white'
                     : 'border-neutral-200 bg-neutral-50 text-neutral-700 hover:bg-neutral-100'
                 }`}
               >
-                {withHousing ? 'Panel sin marco' : 'Con carcasa'}
+                {(system === 'renfe'
+                  ? renfeWithFrame
+                  : system === 'madrid'
+                  ? madridWithFrame
+                  : withHousing)
+                  ? 'Panel sin marco'
+                  : 'Con carcasa'}
               </button>
 
               <button
@@ -1581,7 +2113,10 @@ export default function App() {
               <button
                 type="button"
                 onClick={handlePreviewVideo}
-                disabled={mp4Progress !== null || (mode === 'video' && scenes.length === 0)}
+                disabled={
+                  mp4Progress !== null ||
+                  (system === 'led' && mode === 'video' && scenes.length === 0)
+                }
                 className={`inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60 whitespace-nowrap shrink-0 ${
                   darkStage
                     ? 'border-neutral-700 bg-neutral-900 text-amber-400 hover:bg-neutral-800'
@@ -1597,7 +2132,10 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleDownloadMp4}
-                disabled={mp4Progress !== null || (mode === 'video' && scenes.length === 0)}
+                disabled={
+                  mp4Progress !== null ||
+                  (system === 'led' && mode === 'video' && scenes.length === 0)
+                }
                 className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-lg border border-amber-600 bg-amber-600 px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-60 whitespace-nowrap shrink-0"
               >
                 <Film className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1633,8 +2171,820 @@ export default function App() {
           aria-label="Configuración"
           className="mt-6 rounded-xl border border-neutral-200 bg-white p-5 sm:p-7 space-y-6"
         >
+          {/* RENFE MEDIA DISTANCIA WORKSPACE */}
+          {system === 'renfe' && (
+            <div className="space-y-6">
+              {/* Quick Presets */}
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-neutral-200 pb-4">
+                <div>
+                  <h2 className="text-base font-semibold text-neutral-900">
+                    Pantalla interior Renfe Media Distancia
+                  </h2>
+                  <p className="text-xs text-neutral-500 mt-0.5">
+                    Personaliza la estación, el destino, el número de coche, la temperatura y el reloj.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-neutral-600">
+                  <span className="text-neutral-400">Ejemplos:</span>
+                  {RENFE_PRESETS.map((preset) => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => {
+                        handleUpdateRenfeConfig(preset.config);
+                        setRenfeElapsedSec(0);
+                      }}
+                      className="cursor-pointer py-1 font-medium text-neutral-700 transition-colors hover:text-[#7E0063] hover:underline underline-offset-4 whitespace-nowrap shrink-0"
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Screen mode + Central message */}
+              <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+                <div className="space-y-4 lg:col-span-7">
+                  <div className="rounded-lg border border-neutral-200 bg-neutral-50/60 p-4 space-y-4">
+                    <div>
+                      <span className="block text-xs font-medium text-neutral-700 mb-2">
+                        Pantalla central
+                      </span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {(
+                          [
+                            { val: 'next-stop', label: 'Próxima parada' },
+                            { val: 'at-station', label: 'En estación' },
+                            { val: 'speed', label: 'Velocidad' },
+                            { val: 'cycle', label: 'Rotar (parada + km/h)' },
+                            { val: 'custom', label: 'Texto libre' },
+                          ] as { val: RenfeScreenMode; label: string }[]
+                        ).map((opt) => (
+                          <button
+                            key={opt.val}
+                            type="button"
+                            onClick={() =>
+                              handleUpdateRenfeConfig({ screenMode: opt.val })
+                            }
+                            className={`min-h-[36px] cursor-pointer rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                              renfeConfig.screenMode === opt.val
+                                ? 'bg-[#7E0063] text-white'
+                                : 'border border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-100'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {renfeConfig.screenMode === 'custom' ? (
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div>
+                          <label
+                            htmlFor="renfe-custom-1"
+                            className="block text-xs font-medium text-neutral-700 mb-1"
+                          >
+                            Línea superior
+                          </label>
+                          <input
+                            id="renfe-custom-1"
+                            type="text"
+                            value={renfeConfig.customLine1}
+                            onChange={(e) =>
+                              handleUpdateRenfeConfig({ customLine1: e.target.value })
+                            }
+                            className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm font-medium text-neutral-900 focus:border-[#7E0063] focus:outline-none"
+                          />
+                        </div>
+                        <div>
+                          <label
+                            htmlFor="renfe-custom-2"
+                            className="block text-xs font-medium text-neutral-700 mb-1"
+                          >
+                            Texto destacado
+                          </label>
+                          <input
+                            id="renfe-custom-2"
+                            type="text"
+                            value={renfeConfig.customLine2}
+                            onChange={(e) =>
+                              handleUpdateRenfeConfig({ customLine2: e.target.value })
+                            }
+                            className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm font-semibold text-neutral-900 focus:border-[#7E0063] focus:outline-none"
+                          />
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="space-y-3">
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                          <div>
+                            <label
+                              htmlFor="renfe-station"
+                              className="block text-xs font-medium text-neutral-700 mb-1"
+                            >
+                              Estación (texto grande)
+                            </label>
+                            <input
+                              id="renfe-station"
+                              type="text"
+                              value={renfeConfig.stationName}
+                              onChange={(e) =>
+                                handleUpdateRenfeConfig({ stationName: e.target.value })
+                              }
+                              placeholder="CELRÀ"
+                              className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm font-semibold text-neutral-900 focus:border-[#7E0063] focus:outline-none"
+                            />
+                          </div>
+
+                          {(renfeConfig.screenMode === 'speed' ||
+                            renfeConfig.screenMode === 'cycle') && (
+                            <div>
+                              <label
+                                htmlFor="renfe-speed"
+                                className="block text-xs font-medium text-neutral-700 mb-1"
+                              >
+                                Velocidad (km/h)
+                              </label>
+                              <input
+                                id="renfe-speed"
+                                type="number"
+                                min={0}
+                                max={320}
+                                value={renfeConfig.speedKmh}
+                                onChange={(e) =>
+                                  handleUpdateRenfeConfig({
+                                    speedKmh: Math.max(0, Number(e.target.value) || 0),
+                                  })
+                                }
+                                className="font-mono-tabular w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm font-semibold text-neutral-900 focus:border-[#7E0063] focus:outline-none"
+                              />
+                            </div>
+                          )}
+                        </div>
+
+                        {(renfeConfig.screenMode === 'next-stop' ||
+                          renfeConfig.screenMode === 'cycle') && (
+                          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            <div>
+                              <label
+                                htmlFor="renfe-h1"
+                                className="block text-[11px] font-medium text-neutral-500 mb-1"
+                              >
+                                Título línea 1 (opcional)
+                              </label>
+                              <input
+                                id="renfe-h1"
+                                type="text"
+                                value={renfeConfig.headerLine1}
+                                onChange={(e) =>
+                                  handleUpdateRenfeConfig({ headerLine1: e.target.value })
+                                }
+                                placeholder="Propera parada:"
+                                className="w-full rounded-md border border-neutral-300 bg-white px-3 py-1.5 text-xs font-medium text-neutral-900 focus:border-[#7E0063] focus:outline-none"
+                              />
+                            </div>
+                            <div>
+                              <label
+                                htmlFor="renfe-h2"
+                                className="block text-[11px] font-medium text-neutral-500 mb-1"
+                              >
+                                Título línea 2
+                              </label>
+                              <input
+                                id="renfe-h2"
+                                type="text"
+                                value={renfeConfig.headerLine2}
+                                onChange={(e) =>
+                                  handleUpdateRenfeConfig({ headerLine2: e.target.value })
+                                }
+                                placeholder="Próxima parada:"
+                                className="w-full rounded-md border border-neutral-300 bg-white px-3 py-1.5 text-xs font-medium text-neutral-900 focus:border-[#7E0063] focus:outline-none"
+                              />
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Bottom Destination & Coach */}
+                  <div className="rounded-lg border border-neutral-200 bg-neutral-50/60 p-4 space-y-3">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
+                      <div className="sm:col-span-8">
+                        <label
+                          htmlFor="renfe-dest"
+                          className="block text-xs font-medium text-neutral-700 mb-1"
+                        >
+                          Destino (bloque morado inferior izq.)
+                        </label>
+                        <input
+                          id="renfe-dest"
+                          type="text"
+                          value={renfeConfig.destinationText}
+                          onChange={(e) =>
+                            handleUpdateRenfeConfig({ destinationText: e.target.value })
+                          }
+                          placeholder="R11BARCELONA"
+                          className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm font-semibold text-neutral-900 focus:border-[#7E0063] focus:outline-none"
+                        />
+                      </div>
+
+                      <div className="sm:col-span-4">
+                        <label
+                          htmlFor="renfe-coach"
+                          className="block text-xs font-medium text-neutral-700 mb-1"
+                        >
+                          Número de coche
+                        </label>
+                        <input
+                          id="renfe-coach"
+                          type="text"
+                          value={renfeConfig.coachNumber}
+                          onChange={(e) =>
+                            handleUpdateRenfeConfig({ coachNumber: e.target.value })
+                          }
+                          placeholder="1"
+                          className="font-mono-tabular w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm font-semibold text-neutral-900 focus:border-[#7E0063] focus:outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
+                      <span className="text-neutral-500">Idioma etiquetas:</span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleUpdateRenfeConfig({
+                            headerLine1: 'Propera parada:',
+                            headerLine2: 'Próxima parada:',
+                            destLabel1: 'Destinació',
+                            destLabel2: 'Destino',
+                            coachLabel1: 'Cotxe',
+                            coachLabel2: 'Coche',
+                          })
+                        }
+                        className={`min-h-[32px] cursor-pointer rounded px-2.5 py-1 font-medium transition-colors ${
+                          renfeConfig.destLabel1 === 'Destinació'
+                            ? 'bg-neutral-900 text-white'
+                            : 'border border-neutral-300 bg-white text-neutral-700 hover:bg-neutral-100'
+                        }`}
+                      >
+                        Català + Español
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleUpdateRenfeConfig({
+                            headerLine1: '',
+                            headerLine2: 'Próxima parada:',
+                            destLabel1: '',
+                            destLabel2: 'Destino',
+                            coachLabel1: '',
+                            coachLabel2: 'Coche',
+                          })
+                        }
+                        className={`min-h-[32px] cursor-pointer rounded px-2.5 py-1 font-medium transition-colors ${
+                          renfeConfig.destLabel1 === ''
+                            ? 'bg-neutral-900 text-white'
+                            : 'border border-neutral-300 bg-white text-neutral-700 hover:bg-neutral-100'
+                        }`}
+                      >
+                        Solo Español
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Right Column: Temp, Clock, Service Label */}
+                <div className="space-y-4 lg:col-span-5">
+                  <div className="rounded-lg border border-neutral-200 bg-neutral-50/60 p-4 space-y-4">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div>
+                        <label
+                          htmlFor="renfe-temp"
+                          className="block text-xs font-medium text-neutral-700 mb-1"
+                        >
+                          Temperatura
+                        </label>
+                        <input
+                          id="renfe-temp"
+                          type="text"
+                          value={renfeConfig.temperatureText}
+                          onChange={(e) =>
+                            handleUpdateRenfeConfig({ temperatureText: e.target.value })
+                          }
+                          placeholder="+21°C"
+                          className="font-mono-tabular w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm font-semibold text-neutral-900 focus:border-[#7E0063] focus:outline-none"
+                        />
+                      </div>
+
+                      <div>
+                        <div className="flex items-center justify-between mb-1">
+                          <label
+                            htmlFor="renfe-clock"
+                            className="text-xs font-medium text-neutral-700"
+                          >
+                            Hora
+                          </label>
+                          <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] text-neutral-600 select-none">
+                            <input
+                              type="checkbox"
+                              checked={renfeConfig.useLiveClock}
+                              onChange={(e) =>
+                                handleUpdateRenfeConfig({
+                                  useLiveClock: e.target.checked,
+                                })
+                              }
+                              className="h-3.5 w-3.5 rounded border-neutral-300 text-[#7E0063]"
+                            />
+                            <span>Actual</span>
+                          </label>
+                        </div>
+                        <input
+                          id="renfe-clock"
+                          type="text"
+                          value={renfeConfig.clockText}
+                          disabled={renfeConfig.useLiveClock}
+                          onChange={(e) =>
+                            handleUpdateRenfeConfig({ clockText: e.target.value })
+                          }
+                          placeholder="16:56"
+                          className="font-mono-tabular w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm font-semibold text-neutral-900 disabled:bg-neutral-100 disabled:text-neutral-500 focus:border-[#7E0063] focus:outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="renfe-service"
+                        className="block text-xs font-medium text-neutral-700 mb-1"
+                      >
+                        Subtítulo junto al logo
+                      </label>
+                      <input
+                        id="renfe-service"
+                        type="text"
+                        value={renfeConfig.serviceLabel}
+                        onChange={(e) =>
+                          handleUpdateRenfeConfig({ serviceLabel: e.target.value })
+                        }
+                        placeholder="Media Distancia"
+                        className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm font-medium text-neutral-900 focus:border-[#7E0063] focus:outline-none"
+                      />
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                      <label className="inline-flex min-h-[34px] cursor-pointer items-center gap-2 text-xs font-medium text-neutral-700 select-none">
+                        <input
+                          type="checkbox"
+                          checked={renfeConfig.blinkClockColon}
+                          onChange={(e) =>
+                            handleUpdateRenfeConfig({
+                              blinkClockColon: e.target.checked,
+                            })
+                          }
+                          className="h-4 w-4 rounded border-neutral-300 text-[#7E0063]"
+                        />
+                        <span>Parpadeo de «:» en reloj</span>
+                      </label>
+
+                      <div className="flex items-center gap-2 text-xs">
+                        <span className="text-neutral-500">MP4:</span>
+                        <div className="inline-flex rounded-md bg-neutral-200/70 p-0.5">
+                          {(
+                            [
+                              { value: 1, label: '1 ciclo' },
+                              { value: 2, label: '2 ciclos' },
+                            ] as const
+                          ).map((opt) => (
+                            <button
+                              key={opt.value}
+                              type="button"
+                              onClick={() => setVideoLoops(opt.value)}
+                              className={`min-h-[30px] cursor-pointer rounded px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                                videoLoops === opt.value
+                                  ? 'bg-white text-neutral-900 shadow-sm'
+                                  : 'text-neutral-600 hover:text-neutral-900'
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Scrolling notice line below station name */}
+              <div className="rounded-lg border border-neutral-200 bg-neutral-50/60 p-4 space-y-3">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                  <label
+                    htmlFor="renfe-ticker"
+                    className="text-xs font-semibold text-neutral-800"
+                  >
+                    Texto en movimiento debajo de la estación (ej: Final de trajecte / trayecto)
+                  </label>
+
+                  <div className="flex flex-wrap items-center gap-3 text-xs">
+                    <div className="inline-flex rounded-md bg-neutral-200/70 p-0.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleUpdateRenfeConfig({ animateTicker: true })
+                        }
+                        className={`min-h-[32px] cursor-pointer rounded px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                          renfeConfig.animateTicker
+                            ? 'bg-white text-neutral-900 shadow-sm'
+                            : 'text-neutral-600 hover:text-neutral-900'
+                        }`}
+                      >
+                        Se mueve ←
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleUpdateRenfeConfig({ animateTicker: false })
+                        }
+                        className={`min-h-[32px] cursor-pointer rounded px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                          !renfeConfig.animateTicker
+                            ? 'bg-white text-neutral-900 shadow-sm'
+                            : 'text-neutral-600 hover:text-neutral-900'
+                        }`}
+                      >
+                        Fijo
+                      </button>
+                    </div>
+
+                    {renfeConfig.animateTicker && (
+                      <div className="flex items-center gap-2">
+                        <span className="text-neutral-500">Velocidad:</span>
+                        <input
+                          type="range"
+                          min={50}
+                          max={240}
+                          step={5}
+                          value={renfeConfig.tickerSpeedPxPerSec}
+                          onChange={(e) =>
+                            handleUpdateRenfeConfig({
+                              tickerSpeedPxPerSec: Number(e.target.value),
+                            })
+                          }
+                          aria-label="Velocidad del texto en movimiento"
+                          className="w-24 accent-[#7E0063] cursor-pointer"
+                        />
+                        <span className="font-mono-tabular w-12 text-neutral-700">
+                          {renfeConfig.tickerSpeedPxPerSec} px/s
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <input
+                  id="renfe-ticker"
+                  type="text"
+                  value={renfeConfig.tickerText}
+                  onChange={(e) =>
+                    handleUpdateRenfeConfig({ tickerText: e.target.value })
+                  }
+                  placeholder="Final de trajecte   Final de trayecto (déjalo vacío para ocultarlo)"
+                  className="w-full rounded-md border border-neutral-300 bg-white px-3.5 py-2.5 text-sm font-medium text-neutral-900 focus:border-[#7E0063] focus:outline-none"
+                />
+              </div>
+            </div>
+          )}
+
+          {/* METRO MADRID WORKSPACE */}
+          {system === 'madrid' && (
+            <div className="space-y-6">
+              {/* Quick Presets */}
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-neutral-200 pb-4">
+                <div>
+                  <h2 className="text-base font-semibold text-neutral-900">
+                    Recorrido y estaciones
+                  </h2>
+                  <p className="text-xs text-neutral-500 mt-0.5">
+                    Cambia los nombres de las 3 paradas, marca la estación actual en rojo y edita el aviso inferior.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-neutral-600">
+                  <span className="text-neutral-400">Ejemplos:</span>
+                  {MADRID_PRESETS.map((preset) => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => {
+                        handleUpdateMadridConfig(preset.config);
+                        setMadridElapsedSec(0);
+                      }}
+                      className="cursor-pointer py-1 font-medium text-neutral-700 transition-colors hover:text-[#E1251B] hover:underline underline-offset-4 whitespace-nowrap shrink-0"
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* 3 Stations + Active Stop + Direction */}
+              <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+                <div className="space-y-3 lg:col-span-7">
+                  {(
+                    [
+                      {
+                        stop: 'top' as MadridActiveStop,
+                        label: 'Estación superior',
+                        value: madridConfig.topStation,
+                        field: 'topStation' as const,
+                      },
+                      {
+                        stop: 'middle' as MadridActiveStop,
+                        label: 'Estación central',
+                        value: madridConfig.middleStation,
+                        field: 'middleStation' as const,
+                      },
+                      {
+                        stop: 'bottom' as MadridActiveStop,
+                        label: 'Estación inferior',
+                        value: madridConfig.bottomStation,
+                        field: 'bottomStation' as const,
+                      },
+                    ]
+                  ).map((row) => {
+                    const isRed = madridConfig.activeStop === row.stop;
+                    return (
+                      <div
+                        key={row.stop}
+                        className={`flex flex-col gap-2 rounded-lg border p-3 sm:flex-row sm:items-center ${
+                          isRed
+                            ? 'border-[#E1251B]/50 bg-red-50/35'
+                            : 'border-neutral-200 bg-neutral-50/60'
+                        }`}
+                      >
+                        <div className="flex-1 min-w-0">
+                          <label
+                            htmlFor={`madrid-${row.field}`}
+                            className="block text-[11px] font-medium text-neutral-500 mb-1"
+                          >
+                            {row.label}
+                          </label>
+                          <input
+                            id={`madrid-${row.field}`}
+                            type="text"
+                            value={row.value}
+                            onChange={(e) =>
+                              handleUpdateMadridConfig({ [row.field]: e.target.value })
+                            }
+                            placeholder="Nombre de la estación..."
+                            className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm font-semibold text-neutral-900 focus:border-[#0B4DA2] focus:outline-none"
+                          />
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleUpdateMadridConfig({ activeStop: row.stop })
+                          }
+                          className={`min-h-[38px] cursor-pointer rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 sm:self-end ${
+                            isRed
+                              ? 'bg-[#E1251B] text-white'
+                              : 'border border-neutral-300 bg-white text-neutral-700 hover:bg-neutral-100'
+                          }`}
+                        >
+                          {isRed ? 'Estación actual (rojo)' : 'Marcar en rojo'}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Right column: Direction, Clock, Logo */}
+                <div className="space-y-4 lg:col-span-5">
+                  <div className="rounded-lg border border-neutral-200 bg-neutral-50/60 p-4 space-y-4">
+                    <div>
+                      <span className="block text-xs font-medium text-neutral-700 mb-2">
+                        Sentido de la flecha
+                      </span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <div className="inline-flex rounded-md bg-neutral-200/70 p-0.5">
+                          {(
+                            [
+                              { val: 'up', label: 'Subiendo ↑' },
+                              { val: 'down', label: 'Bajando ↓' },
+                            ] as { val: MadridDirection; label: string }[]
+                          ).map((opt) => (
+                            <button
+                              key={opt.val}
+                              type="button"
+                              onClick={() =>
+                                handleUpdateMadridConfig({ direction: opt.val })
+                              }
+                              className={`min-h-[36px] cursor-pointer rounded px-3 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                                madridConfig.direction === opt.val
+                                  ? 'bg-white text-neutral-900 shadow-sm'
+                                  : 'text-neutral-600 hover:text-neutral-900'
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={handleCycleMadridStop}
+                          className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-md border border-neutral-300 bg-white px-3 py-1.5 text-xs font-medium text-neutral-800 hover:bg-neutral-100 whitespace-nowrap shrink-0"
+                        >
+                          <span>Siguiente parada</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div>
+                        <div className="flex items-center justify-between mb-1">
+                          <label
+                            htmlFor="madrid-clock"
+                            className="text-xs font-medium text-neutral-700"
+                          >
+                            Reloj (arriba izq.)
+                          </label>
+                          <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] text-neutral-600 select-none">
+                            <input
+                              type="checkbox"
+                              checked={madridConfig.useLiveClock}
+                              onChange={(e) =>
+                                handleUpdateMadridConfig({
+                                  useLiveClock: e.target.checked,
+                                })
+                              }
+                              className="h-3.5 w-3.5 rounded border-neutral-300 text-[#0B4DA2]"
+                            />
+                            <span>Actual</span>
+                          </label>
+                        </div>
+                        <input
+                          id="madrid-clock"
+                          type="text"
+                          value={madridConfig.clockText}
+                          disabled={madridConfig.useLiveClock}
+                          onChange={(e) =>
+                            handleUpdateMadridConfig({ clockText: e.target.value })
+                          }
+                          placeholder="09:31"
+                          className="font-mono-tabular w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm font-semibold text-neutral-900 disabled:bg-neutral-100 disabled:text-neutral-500 focus:border-[#0B4DA2] focus:outline-none"
+                        />
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="madrid-logo"
+                          className="block text-xs font-medium text-neutral-700 mb-1"
+                        >
+                          Texto del rombo
+                        </label>
+                        <input
+                          id="madrid-logo"
+                          type="text"
+                          value={madridConfig.logoText}
+                          onChange={(e) =>
+                            handleUpdateMadridConfig({ logoText: e.target.value })
+                          }
+                          placeholder="Metro"
+                          className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm font-semibold text-neutral-900 focus:border-[#0B4DA2] focus:outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                      <label className="inline-flex min-h-[34px] cursor-pointer items-center gap-2 text-xs font-medium text-neutral-700 select-none">
+                        <input
+                          type="checkbox"
+                          checked={madridConfig.animateArrow}
+                          onChange={(e) =>
+                            handleUpdateMadridConfig({
+                              animateArrow: e.target.checked,
+                            })
+                          }
+                          className="h-4 w-4 rounded border-neutral-300 text-[#0B4DA2]"
+                        />
+                        <span>Animar flecha de recorrido</span>
+                      </label>
+
+                      <div className="flex items-center gap-2 text-xs">
+                        <span className="text-neutral-500">MP4:</span>
+                        <div className="inline-flex rounded-md bg-neutral-200/70 p-0.5">
+                          {(
+                            [
+                              { value: 1, label: '1 ciclo' },
+                              { value: 2, label: '2 ciclos' },
+                            ] as const
+                          ).map((opt) => (
+                            <button
+                              key={opt.value}
+                              type="button"
+                              onClick={() => setVideoLoops(opt.value)}
+                              className={`min-h-[30px] cursor-pointer rounded px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                                videoLoops === opt.value
+                                  ? 'bg-white text-neutral-900 shadow-sm'
+                                  : 'text-neutral-600 hover:text-neutral-900'
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Bottom Scrolling Banner Controls */}
+              <div className="rounded-lg border border-neutral-200 bg-neutral-50/60 p-4 space-y-3">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                  <label
+                    htmlFor="madrid-ticker"
+                    className="text-xs font-semibold text-neutral-800"
+                  >
+                    Texto inferior azul (correspondencias / avisos)
+                  </label>
+
+                  <div className="flex flex-wrap items-center gap-3 text-xs">
+                    <div className="inline-flex rounded-md bg-neutral-200/70 p-0.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleUpdateMadridConfig({ animateTicker: true })
+                        }
+                        className={`min-h-[32px] cursor-pointer rounded px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                          madridConfig.animateTicker
+                            ? 'bg-white text-neutral-900 shadow-sm'
+                            : 'text-neutral-600 hover:text-neutral-900'
+                        }`}
+                      >
+                        Se mueve ←
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleUpdateMadridConfig({ animateTicker: false })
+                        }
+                        className={`min-h-[32px] cursor-pointer rounded px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                          !madridConfig.animateTicker
+                            ? 'bg-white text-neutral-900 shadow-sm'
+                            : 'text-neutral-600 hover:text-neutral-900'
+                        }`}
+                      >
+                        Fijo
+                      </button>
+                    </div>
+
+                    {madridConfig.animateTicker && (
+                      <div className="flex items-center gap-2">
+                        <span className="text-neutral-500">Velocidad:</span>
+                        <input
+                          type="range"
+                          min={50}
+                          max={260}
+                          step={5}
+                          value={madridConfig.tickerSpeedPxPerSec}
+                          onChange={(e) =>
+                            handleUpdateMadridConfig({
+                              tickerSpeedPxPerSec: Number(e.target.value),
+                            })
+                          }
+                          aria-label="Velocidad del texto inferior"
+                          className="w-24 accent-[#0B4DA2] cursor-pointer"
+                        />
+                        <span className="font-mono-tabular w-12 text-neutral-700">
+                          {madridConfig.tickerSpeedPxPerSec} px/s
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <input
+                  id="madrid-ticker"
+                  type="text"
+                  value={madridConfig.bottomTickerText}
+                  onChange={(e) =>
+                    handleUpdateMadridConfig({ bottomTickerText: e.target.value })
+                  }
+                  placeholder="CORRESPONDENCIA CON LÍNEA 8, LÍNEA 10 Y CERCANIAS RENFE"
+                  className="w-full rounded-md border border-neutral-300 bg-white px-3.5 py-2.5 text-sm font-medium text-neutral-900 focus:border-[#0B4DA2] focus:outline-none"
+                />
+              </div>
+            </div>
+          )}
+
           {/* MODE 1: CARTEL SENCILLO */}
-          {mode === 'simple' && (
+          {system === 'led' && mode === 'simple' && (
             <div className="space-y-4">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
@@ -1752,7 +3102,7 @@ export default function App() {
           )}
 
           {/* MODE 2: VÍDEO POR PANTALLAS */}
-          {mode === 'video' && (
+          {system === 'led' && mode === 'video' && (
             <div className="space-y-5">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
@@ -2003,7 +3353,7 @@ export default function App() {
           )}
 
           {/* MODE 3: VARIOS A LA VEZ (ZIP) */}
-          {mode === 'batch' && (
+          {system === 'led' && mode === 'batch' && (
             <div className="space-y-5">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
@@ -2170,7 +3520,8 @@ export default function App() {
             </div>
           )}
 
-          {/* Collapsible Panel Appearance & Hardware Options */}
+          {/* Collapsible Panel Appearance & Hardware Options (LED only) */}
+          {system === 'led' && (
           <div className="pt-4 border-t border-neutral-200">
             <button
               type="button"
@@ -2356,6 +3707,7 @@ export default function App() {
               </div>
             )}
           </div>
+          )}
         </section>
       </main>
 
@@ -2437,13 +3789,29 @@ export default function App() {
           </button>
 
           <div className="w-full max-w-[1400px]">
-            <LedBoardCanvas
-              grid={built.grid}
-              theme={theme}
-              withBottomLip={true}
-              withHousing={withHousing}
-              className="w-full"
-            />
+            {system === 'renfe' ? (
+              <RenfeMediaDistanciaCanvas
+                config={renfeConfig}
+                elapsedSec={renfeElapsedSec}
+                withFrame={renfeWithFrame}
+                className="w-full max-w-[920px] mx-auto"
+              />
+            ) : system === 'madrid' ? (
+              <MetroMadridCanvas
+                config={madridConfig}
+                elapsedSec={madridElapsedSec}
+                withFrame={madridWithFrame}
+                className="w-full max-w-[920px] mx-auto"
+              />
+            ) : (
+              <LedBoardCanvas
+                grid={built.grid}
+                theme={theme}
+                withBottomLip={true}
+                withHousing={withHousing}
+                className="w-full"
+              />
+            )}
           </div>
         </div>
       )}
