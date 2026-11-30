@@ -1739,6 +1739,8 @@ export default function App() {
   const [valenciaElapsedSec, setValenciaElapsedSec] = useState(0);
   const [valenciaPlaying, setValenciaPlaying] = useState(true);
   const [valenciaWithFrame, setValenciaWithFrame] = useState(true);
+  // Coche: sin carcasa por defecto, como el Cartel sencillo
+  const [valenciaCocheWithFrame, setValenciaCocheWithFrame] = useState(false);
 
   // Metrovalencia Coche (Matrícula) indicator state
   const [valenciaCocheConfig, setValenciaCocheConfig] =
@@ -3211,7 +3213,7 @@ export default function App() {
       setValenciaCocheConfig(createDefaultValenciaCocheConfig());
       setValenciaCocheElapsedSec(0);
       setValenciaCochePlaying(true);
-      setValenciaWithFrame(true);
+      setValenciaCocheWithFrame(false);
       setActionError(null);
       return;
     }
@@ -3702,7 +3704,7 @@ export default function App() {
               <MetrovalenciaCocheCanvas
                 config={valenciaCocheConfig}
                 elapsedSec={valenciaCocheElapsedSec}
-                withFrame={valenciaWithFrame}
+                withFrame={valenciaCocheWithFrame}
                 className="w-full max-w-[960px] mx-auto"
               />
             ) : system === 'valencia' ? (
@@ -4181,7 +4183,9 @@ export default function App() {
               <button
                 type="button"
                 onClick={() =>
-                  isValenciaCoche || system === 'valencia'
+                  isValenciaCoche
+                    ? setValenciaCocheWithFrame((prev) => !prev)
+                    : system === 'valencia'
                     ? setValenciaWithFrame((prev) => !prev)
                     : system === 'atocha'
                     ? setAtochaWithFrame((prev) => !prev)
@@ -4196,7 +4200,9 @@ export default function App() {
                 className={`inline-flex min-h-[40px] cursor-pointer items-center rounded-lg border px-3.5 py-2 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
                   darkStage
                     ? 'border-neutral-700 bg-neutral-900 text-neutral-200 hover:bg-neutral-800'
-                    : (isValenciaCoche || system === 'valencia'
+                    : (isValenciaCoche
+                        ? valenciaCocheWithFrame
+                        : system === 'valencia'
                         ? valenciaWithFrame
                         : system === 'atocha'
                         ? atochaWithFrame
@@ -4211,7 +4217,9 @@ export default function App() {
                     : 'border-neutral-200 bg-neutral-50 text-neutral-700 hover:bg-neutral-100'
                 }`}
               >
-                {(isValenciaCoche || system === 'valencia'
+                {(isValenciaCoche
+                  ? valenciaCocheWithFrame
+                  : system === 'valencia'
                   ? valenciaWithFrame
                   : system === 'atocha'
                   ? atochaWithFrame
@@ -8251,7 +8259,7 @@ export default function App() {
               <MetrovalenciaCocheCanvas
                 config={valenciaCocheConfig}
                 elapsedSec={valenciaCocheElapsedSec}
-                withFrame={valenciaWithFrame}
+                withFrame={valenciaCocheWithFrame}
                 className="w-full max-w-[1160px] mx-auto"
               />
             ) : system === 'valencia' ? (

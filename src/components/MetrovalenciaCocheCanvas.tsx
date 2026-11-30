@@ -1,12 +1,33 @@
 import { useEffect, useRef } from 'react';
 import { ArrayBufferTarget, Muxer } from 'mp4-muxer';
 import { buildValenciaDotMatrix } from '../utils/valenciaDotFont';
+import { LED_COLOR_THEMES, LedColorTheme } from './LedBoardCanvas';
 
 export type ValenciaCochePart = 'matricula' | 'foco-reducido';
 export type ValenciaRedSideMode = 'photo' | 'bright' | 'matte' | 'off';
 export type ValenciaCenterIntensity = 'normal' | 'dim' | 'off';
 
+export type CocheLedColor = 'ambar' | 'rojo' | 'verde' | 'blanco';
+
+const COCHE_LED_TEMA: Record<CocheLedColor, LedColorTheme['id']> = {
+  ambar: 'amber',
+  rojo: 'red',
+  verde: 'green',
+  blanco: 'warm-white',
+};
+
+export const COCHE_LED_COLORES: Record<
+  CocheLedColor,
+  { label: string; swatch: string; on: string; dim: string; core: string; halo: string; tint: string }
+> = {
+  ambar: { label: 'Ámbar metro', swatch: '#F1B31E', on: '#F1B31E', dim: '#8A6410', core: '#FFD452', halo: 'rgba(241, 179, 30, 0.30)', tint: 'rgba(241, 179, 30, 0.055)' },
+  rojo: { label: 'Rojo señal', swatch: '#EF2D2D', on: '#EF2D2D', dim: '#8A1C1C', core: '#FF8A8A', halo: 'rgba(239, 45, 45, 0.28)', tint: 'rgba(239, 45, 45, 0.055)' },
+  verde: { label: 'Verde andén', swatch: '#22C55E', on: '#22C55E', dim: '#14793A', core: '#8BF0B2', halo: 'rgba(34, 197, 94, 0.26)', tint: 'rgba(34, 197, 94, 0.055)' },
+  blanco: { label: 'Blanco cálido', swatch: '#FDE68A', on: '#FDE68A', dim: '#9C8F55', core: '#FFFBEB', halo: 'rgba(253, 230, 138, 0.24)', tint: 'rgba(253, 230, 138, 0.055)' },
+};
+
 export interface MetrovalenciaCocheConfig {
+  ledColor?: CocheLedColor;
   part?: ValenciaCochePart;
   lineNumber: string;
   destination: string;
@@ -335,73 +356,63 @@ export function drawMetrovalenciaCocheToCanvas(
     ctx.restore();
   }
 
-  // Center unlit dark sockets
-  ctx.save();
-  ctx.fillStyle = 'rgba(255, 138, 28, 0.055)';
-  const unlitR = dotRadius * 0.84;
-  ctx.beginPath();
+  // Centro: mismos puntos que el Cartel sencillo (apagados visibles, encendidos con degradado y brillo)
+  const theme = LED_COLOR_THEMES[COCHE_LED_TEMA[config.ledColor ?? 'ambar']];
+  const ledR = step * 0.385;
+  const isDimAmber = centerIntensity === 'dim';
+  const dotAt = (r: number, c: number) => ({
+    cx: padX + c * step + step * 0.5,
+    cy: padY + r * step + step * 0.5,
+  });
+
+  // Apagados
   for (let r = 0; r < TOTAL_ROWS; r++) {
-    const cy = padY + r * step + step * 0.5;
     for (let c = safeStartCol; c < safeEndCol; c++) {
-      if (!isAmberLit(r, c)) {
-        const cx = padX + c * step + step * 0.5;
-        ctx.moveTo(cx + unlitR, cy);
-        ctx.arc(cx, cy, unlitR, 0, Math.PI * 2);
-      }
+      if (built.totalCols > 0 && isAmberLit(r, c)) continue;
+      const { cx, cy } = dotAt(r, c);
+      const g = ctx.createRadialGradient(cx - ledR * 0.15, cy - ledR * 0.15, ledR * 0.1, cx, cy, ledR);
+      g.addColorStop(0, theme.unlitCore);
+      g.addColorStop(1, theme.unlitEdge);
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(cx, cy, ledR, 0, Math.PI * 2);
+      ctx.fill();
     }
   }
-  ctx.fill();
 
-  // 4. Amber phosphor glow + bright LED cores
   if (built.totalCols > 0) {
-    const isDimAmber = centerIntensity === 'dim';
-    if (!isDimAmber) {
-      ctx.fillStyle = 'rgba(255, 136, 20, 0.28)';
-      const haloR = dotRadius * 1.65;
-      ctx.beginPath();
-      for (let r = 0; r < TOTAL_ROWS; r++) {
-        const cy = padY + r * step + step * 0.5;
-        for (let c = safeStartCol; c < safeEndCol; c++) {
-          if (isAmberLit(r, c)) {
-            const cx = padX + c * step + step * 0.5;
-            ctx.moveTo(cx + haloR, cy);
-            ctx.arc(cx, cy, haloR, 0, Math.PI * 2);
-          }
-        }
-      }
-      ctx.fill();
-    }
-
-    ctx.fillStyle = isDimAmber ? '#9A5410' : '#FF9418';
-    ctx.beginPath();
+    ctx.globalAlpha = isDimAmber ? 0.5 : 1;
+    // Resplandor
+    ctx.save();
+    ctx.fillStyle = theme.glow;
+    ctx.shadowColor = theme.litEdge;
+    ctx.shadowBlur = step * 0.75;
     for (let r = 0; r < TOTAL_ROWS; r++) {
-      const cy = padY + r * step + step * 0.5;
       for (let c = safeStartCol; c < safeEndCol; c++) {
-        if (isAmberLit(r, c)) {
-          const cx = padX + c * step + step * 0.5;
-          ctx.moveTo(cx + dotRadius, cy);
-          ctx.arc(cx, cy, dotRadius, 0, Math.PI * 2);
-        }
+        if (!isAmberLit(r, c)) continue;
+        const { cx, cy } = dotAt(r, c);
+        ctx.beginPath();
+        ctx.arc(cx, cy, ledR * 0.96, 0, Math.PI * 2);
+        ctx.fill();
       }
     }
-    ctx.fill();
-
-    if (!isDimAmber) {
-      ctx.fillStyle = '#FFC24D';
-      const coreR = dotRadius * 0.52;
-      ctx.beginPath();
-      for (let r = 0; r < TOTAL_ROWS; r++) {
-        const cy = padY + r * step + step * 0.5;
-        for (let c = safeStartCol; c < safeEndCol; c++) {
-          if (isAmberLit(r, c)) {
-            const cx = padX + c * step + step * 0.5;
-            ctx.moveTo(cx + coreR, cy);
-            ctx.arc(cx, cy, coreR, 0, Math.PI * 2);
-          }
-        }
+    ctx.restore();
+    // Encendidos
+    for (let r = 0; r < TOTAL_ROWS; r++) {
+      for (let c = safeStartCol; c < safeEndCol; c++) {
+        if (!isAmberLit(r, c)) continue;
+        const { cx, cy } = dotAt(r, c);
+        const g = ctx.createRadialGradient(cx - ledR * 0.15, cy - ledR * 0.15, ledR * 0.1, cx, cy, ledR);
+        g.addColorStop(0, theme.litCore);
+        g.addColorStop(0.7, theme.litEdge);
+        g.addColorStop(1, theme.litEdge);
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(cx, cy, ledR, 0, Math.PI * 2);
+        ctx.fill();
       }
-      ctx.fill();
     }
+    ctx.globalAlpha = 1;
   }
 
   ctx.restore();
