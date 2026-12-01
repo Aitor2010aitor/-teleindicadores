@@ -29,6 +29,9 @@ import {
   getLoadedLineIcon,
   getLoadedMetroLogo,
   getLoadedAvisoTranvia,
+  drawTrainCapacityPlate,
+  drawAuthorityPlate,
+  drawDoorOutPlate,
   resolveFontStack,
   type CarteleriaArrow,
   type CarteleriaFontStyle,
@@ -40,6 +43,7 @@ import {
 export type FreeElementType =
   | 'logo-m'
   | 'aviso-image'
+  | 'plate'
   | 'line-badge'
   | 'via-badge'
   | 'pictogram'
@@ -61,6 +65,7 @@ export interface FreeSignElement {
   lineId?: string;
   pictogramId?: CarteleriaSquarePictogramId;
   viaNumber?: string;
+  plateKind?: 'train-capacity' | 'authority-notice' | 'door-out-notice';
   text?: string;
   fontSize?: number;
   fontStyle?: CarteleriaFontStyle;
@@ -105,6 +110,12 @@ function buildElementsFromCarteleriaConfig(
       ? '300x707'
       : config.signType === 'via-vertical'
       ? '300x560'
+      : config.signType === 'train-capacity'
+      ? '740x200'
+      : config.signType === 'authority-notice'
+      ? '1000x300'
+      : config.signType === 'door-out-notice'
+      ? '300x420'
       : config.signType === 'round'
       ? 'd600'
       : config.signType === 'warning'
@@ -293,6 +304,21 @@ function buildElementsFromCarteleriaConfig(
       height: dims.height,
       rotation: 0,
       viaNumber: (config.viaNumber ?? '').trim() || '1',
+    });
+    return { sizeId, bgColor, elements };
+  }
+
+  if (signType === 'train-capacity' || signType === 'authority-notice' || signType === 'door-out-notice') {
+    elements.push({
+      id: makeId('plate'),
+      type: 'plate',
+      label: signType === 'train-capacity' ? 'Aforo del tren' : signType === 'door-out-notice' ? 'Puerta fuera de servicio' : 'Aviso Agente de la Autoridad',
+      x: dims.width / 2,
+      y: dims.height / 2,
+      width: dims.width,
+      height: dims.height,
+      rotation: 0,
+      plateKind: signType,
     });
     return { sizeId, bgColor, elements };
   }
@@ -559,6 +585,14 @@ function drawFreeElement(
       ctx.strokeStyle = el.strokeColor;
       ctx.lineWidth = el.strokeWidth ?? 4;
       ctx.stroke();
+    }
+  } else if (el.type === 'plate') {
+    if (el.plateKind === 'train-capacity') {
+      drawTrainCapacityPlate(ctx, -el.width / 2, -el.height / 2, el.width, el.height);
+    } else if (el.plateKind === 'door-out-notice') {
+      drawDoorOutPlate(ctx, -el.width / 2, -el.height / 2, el.width, el.height);
+    } else {
+      drawAuthorityPlate(ctx, -el.width / 2, -el.height / 2, el.width, el.height);
     }
   } else if (el.type === 'aviso-image') {
     const av = getLoadedAvisoTranvia();

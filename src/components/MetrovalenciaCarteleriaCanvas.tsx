@@ -41,6 +41,9 @@ export type CarteleriaSizeVariant =
   | '180x180'
   | '300x707'
   | '300x560'
+  | '740x200'
+  | '1000x300'
+  | '300x420'
   | 'custom';
 export type CarteleriaSignType =
   | 'station'
@@ -52,7 +55,10 @@ export type CarteleriaSignType =
   | 'round'
   | 'pictogram'
   | 'vertical-notice'
-  | 'via-vertical';
+  | 'via-vertical'
+  | 'train-capacity'
+  | 'authority-notice'
+  | 'door-out-notice';
 
 export type CarteleriaSquarePictogramId =
   | 'pmr'
@@ -62,7 +68,9 @@ export type CarteleriaSquarePictogramId =
   | 'camera'
   | 'door-signal'
   | 'tram-gap'
-  | 'person-ring';
+  | 'person-ring'
+  | 'litter'
+  | 'door-out';
 
 export interface SquarePictogramDef {
   id: CarteleriaSquarePictogramId;
@@ -73,6 +81,20 @@ export interface SquarePictogramDef {
 }
 
 export const SQUARE_PICTOGRAMS: SquarePictogramDef[] = [
+  {
+    id: 'door-out',
+    label: 'Puerta fuera de servicio',
+    shortLabel: 'Puerta fuera servicio',
+    bgColor: '#EAE7CF',
+    fgColor: '#111111',
+  },
+  {
+    id: 'litter',
+    label: 'Papelera (no tirar basura)',
+    shortLabel: 'Papelera',
+    bgColor: '#26343B',
+    fgColor: '#C2B48C',
+  },
   {
     id: 'pmr',
     label: 'Movilidad reducida (PMR)',
@@ -546,6 +568,33 @@ export const CARTELERIA_SIZE_SPECS: CarteleriaSizeSpec[] = [
     highlight: 'Vertical',
   },
   {
+    id: '740x200',
+    label: '740 × 200 mm · Aforo del tren (sentados / total)',
+    dimensionsMm: '740 × 200 mm',
+    fgvRef: 'Placa interior de aforo',
+    kind: 'horizontal',
+    canvasWidth: 740,
+    canvasHeight: 200,
+  },
+  {
+    id: '1000x300',
+    label: '1000 × 300 mm · Aviso Agente de la Autoridad',
+    dimensionsMm: '1000 × 300 mm',
+    fgvRef: 'Aviso interior trilingüe',
+    kind: 'horizontal',
+    canvasWidth: 1000,
+    canvasHeight: 300,
+  },
+  {
+    id: '300x420',
+    label: '300 × 420 mm · Aviso puerta fuera de servicio',
+    dimensionsMm: '300 × 420 mm',
+    fgvRef: 'Aviso interior de puerta',
+    kind: 'vertical',
+    canvasWidth: 300,
+    canvasHeight: 420,
+  },
+  {
     id: '300x560',
     label: '300 × 560 mm · Placa vertical de vía',
     dimensionsMm: '300 × 560 mm',
@@ -585,6 +634,9 @@ export function getCarteleriaDimensions(config: MetrovalenciaCarteleriaConfig): 
   const variant = config.sizeVariant ?? 'auto';
   if (type === 'vertical-notice') return { width: 300, height: 707 };
   if (type === 'via-vertical') return { width: 300, height: 560 };
+  if (type === 'train-capacity') return { width: 740, height: 200 };
+  if (type === 'door-out-notice') return { width: 300, height: 420 };
+  if (type === 'authority-notice') return { width: 1000, height: 300 };
   if (type === 'pictogram') {
     const count = Math.max(1, config.pictograms?.length ?? 1);
     if (count === 1) {
@@ -646,6 +698,9 @@ export function getCarteleriaOfficialSizeLabel(
   const variant = config.sizeVariant ?? 'auto';
   if (type === 'vertical-notice') return '300 × 707 mm';
   if (type === 'via-vertical') return '300 × 560 mm';
+  if (type === 'train-capacity') return '740 × 200 mm';
+  if (type === 'door-out-notice') return '300 × 420 mm';
+  if (type === 'authority-notice') return '1000 × 300 mm';
   if (type === 'pictogram') {
     const count = Math.max(1, config.pictograms?.length ?? 1);
     return count === 1 ? '180 × 180 mm' : `${count * 180 + (count - 1) * 20} × 180 mm`;
@@ -916,6 +971,385 @@ export function drawProhibitionPictogram(
   ctx.restore();
 }
 
+export function drawTrainCapacityPlate(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  seated = '144',
+  total = '606',
+  fontFamily = 'Inter, Arial, sans-serif'
+) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(w / 740, h / 200);
+  ctx.fillStyle = '#5F4141';
+  ctx.fillRect(0, 0, 740, 200);
+  const fg = '#C2B48C';
+  ctx.fillStyle = fg;
+  ctx.strokeStyle = fg;
+  // Tren: 5 coches
+  const carW = 128;
+  const gap = 8;
+  const x0 = 28;
+  for (let i = 0; i < 5; i++) {
+    const cx = x0 + i * (carW + gap);
+    ctx.beginPath();
+    if (i === 0) {
+      ctx.moveTo(cx, 42);
+      ctx.quadraticCurveTo(cx + 2, 20, cx + 30, 18);
+      ctx.lineTo(cx + carW, 18);
+      ctx.lineTo(cx + carW, 46);
+      ctx.lineTo(cx, 46);
+    } else if (i === 4) {
+      ctx.moveTo(cx, 18);
+      ctx.lineTo(cx + carW - 28, 16);
+      ctx.quadraticCurveTo(cx + carW, 18, cx + carW + 2, 40);
+      ctx.lineTo(cx + carW, 46);
+      ctx.lineTo(cx, 46);
+    } else {
+      ctx.roundRect(cx, 18, carW, 28, 3);
+    }
+    ctx.closePath();
+    ctx.fill();
+    // Bogies
+    ctx.lineWidth = 2.4;
+    for (const bx of [cx + 16, cx + 32, cx + carW - 38, cx + carW - 22]) {
+      ctx.beginPath();
+      ctx.arc(bx, 55, 4.6, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+  // Persona sentada
+  ctx.save();
+  ctx.translate(46, 92);
+  ctx.beginPath();
+  ctx.arc(22, 16, 13, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 17;
+  ctx.beginPath();
+  ctx.moveTo(22, 36);
+  ctx.lineTo(24, 66);
+  ctx.lineTo(60, 70);
+  ctx.lineTo(70, 100);
+  ctx.stroke();
+  ctx.lineWidth = 10;
+  ctx.beginPath();
+  ctx.moveTo(14, 44);
+  ctx.lineTo(32, 62);
+  ctx.stroke();
+  // respaldo
+  ctx.lineWidth = 11;
+  ctx.beginPath();
+  ctx.moveTo(8, 50);
+  ctx.lineTo(10, 72);
+  ctx.lineTo(48, 82);
+  ctx.stroke();
+  ctx.restore();
+  // Persona de pie
+  ctx.save();
+  ctx.translate(430, 88);
+  ctx.beginPath();
+  ctx.arc(30, 14, 13, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.roundRect(2, 34, 56, 56, 6);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.roundRect(14, 34, 32, 100, 4);
+  ctx.fill();
+  ctx.fillStyle = '#5F4141';
+  ctx.fillRect(29, 88, 2.4, 46);
+  ctx.fillRect(10, 40, 2.4, 40);
+  ctx.fillRect(47.6, 40, 2.4, 40);
+  ctx.restore();
+  ctx.fillStyle = fg;
+  ctx.textBaseline = 'alphabetic';
+  ctx.textAlign = 'left';
+  ctx.font = `300 84px ${fontFamily}`;
+  ctx.fillText(seated, 150, 176, 220);
+  ctx.fillText(total, 512, 176, 220);
+  ctx.restore();
+}
+
+type TextSeg = [string, boolean];
+
+function drawSegLine(
+  ctx: CanvasRenderingContext2D,
+  segs: TextSeg[],
+  x: number,
+  y: number,
+  size: number,
+  fontFamily: string
+) {
+  let cx = x;
+  for (const [t, b] of segs) {
+    ctx.font = `${b ? 800 : 500} ${size}px ${fontFamily}`;
+    ctx.fillText(t, cx, y);
+    cx += ctx.measureText(t).width;
+  }
+}
+
+export function drawAuthorityPlate(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  fontFamily = 'Inter, Arial, sans-serif'
+) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(w / 1000, h / 300);
+  ctx.fillStyle = '#EFEDE4';
+  ctx.fillRect(0, 0, 1000, 300);
+  // Franja roja inferior
+  ctx.fillStyle = '#D5171F';
+  ctx.fillRect(0, 222, 1000, 78);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.textBaseline = 'alphabetic';
+  ctx.textAlign = 'left';
+  ctx.font = `italic 700 30px ${fontFamily}`;
+  ctx.fillText('metrovalencia', 40, 272);
+  ctx.beginPath();
+  ctx.arc(24, 262, 12, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.textAlign = 'right';
+  ctx.font = `800 17px ${fontFamily}`;
+  ctx.fillText('Ferrocarrils de la Generalitat Valenciana', 976, 276);
+  ctx.strokeStyle = '#FFFFFF';
+  ctx.lineWidth = 5;
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(584, 266);
+  ctx.lineTo(594, 276);
+  ctx.lineTo(614, 244);
+  ctx.stroke();
+  // Icono agente
+  ctx.fillStyle = '#D5171F';
+  ctx.beginPath();
+  ctx.arc(80, 112, 60, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#EFEDE4';
+  ctx.beginPath();
+  ctx.arc(80, 74, 20, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.roundRect(46, 100, 68, 56, 10);
+  ctx.fill();
+  ctx.fillStyle = '#D5171F';
+  ctx.beginPath();
+  ctx.moveTo(76, 100);
+  ctx.lineTo(86, 100);
+  ctx.lineTo(88, 128);
+  ctx.lineTo(81, 134);
+  ctx.lineTo(74, 128);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillRect(98, 134, 12, 8);
+  ctx.fillStyle = '#1E1E1E';
+  ctx.textAlign = 'left';
+  const cols: { x: number; lines: TextSeg[][] }[] = [
+    {
+      x: 150,
+      lines: [
+        [["La llei atorga la condició ", false], ["d'Agent", true]],
+        [["de l'Autoritat", true], [" al personal d'FGV", false]],
+        [["que realitza funcions d'inspecció", false]],
+        [["i control. L'agressió, intimidació o", false]],
+        [["desobediència greu al agents,", false]],
+        [["portaran aparellades les sancions", false]],
+        [["i penes establides per a cada cas", false]],
+        [["en la legislació vigent.", false]],
+      ],
+    },
+    {
+      x: 400,
+      lines: [
+        [["La ley otorga la condición de ", false], ["Agente", true]],
+        [["de la Autoridad", true], [" al personal de FGV", false]],
+        [["que realiza funciones de inspección", false]],
+        [["y control. La agresión, intimidación o", false]],
+        [["desobediencia grave a los agentes", false]],
+        [["llevarán aparejadas las sanciones", false]],
+        [["y penas establecidas para cada caso", false]],
+        [["en la legislación vigente.", false]],
+      ],
+    },
+    {
+      x: 690,
+      lines: [
+        [["The law confers the status of", false]],
+        [["Authority Agent", true], [" to FGV staff who", false]],
+        [["carry out inspection and control", false]],
+        [["duties. Assault, intimidation or", false]],
+        [["gross disobedience towards the", false]],
+        [["agents will entail the sanctions and", false]],
+        [["penalties established for each case", false]],
+        [["in the current legislation.", false]],
+      ],
+    },
+  ];
+  for (const col of cols) {
+    col.lines.forEach((segs, i) => {
+      drawSegLine(ctx, segs, col.x, 40 + i * 25, 15.5, fontFamily);
+    });
+  }
+  ctx.restore();
+}
+
+export function drawDoorOutPlate(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  fontFamily = 'Inter, Arial, sans-serif'
+) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(w / 300, h / 420);
+  ctx.fillStyle = '#7E9591';
+  ctx.fillRect(0, 0, 300, 420);
+  drawSquarePictogram(ctx, 18, 18, 264, 'door-out');
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = '#EDE9D0';
+  ctx.font = `800 25px ${fontFamily}`;
+  ctx.fillText('Amb llum roja fixa,', 20, 332, 262);
+  ctx.fillText('porta fora de servei.', 20, 362, 262);
+  ctx.fillStyle = '#E3E8E0';
+  ctx.font = `500 18px ${fontFamily}`;
+  ctx.fillText('Con luz roja fija,', 20, 396, 262);
+  ctx.fillText('puerta fuera de servicio', 20, 418 - 2, 262);
+  ctx.restore();
+}
+
+function drawDoorOutPictogram(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  size: number
+) {
+  ctx.translate(x, y);
+  ctx.scale(size / 100, size / 100);
+  const red = '#C8161D';
+  // Sol / luz roja con rayos
+  ctx.fillStyle = red;
+  ctx.strokeStyle = red;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.arc(16, 17, 7.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.lineWidth = 2.2;
+  for (const [x1, y1, x2, y2] of [
+    [4, 28, 8, 25],
+    [10, 34, 13, 29],
+    [18, 36, 19, 31],
+    [27, 32, 24, 28],
+    [30, 24, 26, 22],
+  ]) {
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+  }
+  // Puerta
+  ctx.strokeStyle = '#111111';
+  ctx.fillStyle = '#111111';
+  ctx.lineWidth = 2.4;
+  ctx.lineJoin = 'round';
+  ctx.strokeRect(34, 40, 14, 34);
+  ctx.strokeRect(50, 40, 14, 34);
+  ctx.beginPath();
+  ctx.roundRect(37, 44, 7, 10, 3);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.roundRect(53, 44, 7, 10, 3);
+  ctx.fill();
+  // Prohibido
+  ctx.strokeStyle = red;
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.arc(50, 56, 32, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.lineWidth = 5.5;
+  ctx.beginPath();
+  ctx.moveTo(28, 33);
+  ctx.lineTo(72, 79);
+  ctx.stroke();
+}
+
+function drawLitterPictogram(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  size: number,
+  fg: string
+) {
+  ctx.translate(x, y);
+  ctx.scale(size / 100, size / 100);
+  ctx.fillStyle = fg;
+  ctx.strokeStyle = fg;
+  ctx.lineCap = 'butt';
+  ctx.lineJoin = 'miter';
+  // Cabeza
+  ctx.beginPath();
+  ctx.arc(66, 20, 10, 0, Math.PI * 2);
+  ctx.fill();
+  // Torso y brazo izquierdo
+  ctx.beginPath();
+  ctx.moveTo(54, 34);
+  ctx.lineTo(80, 34);
+  ctx.quadraticCurveTo(88, 34, 88, 44);
+  ctx.lineTo(88, 62);
+  ctx.lineTo(80, 62);
+  ctx.lineTo(80, 48);
+  ctx.lineTo(76, 48);
+  ctx.lineTo(76, 90);
+  ctx.lineTo(68, 90);
+  ctx.lineTo(68, 62);
+  ctx.lineTo(64, 62);
+  ctx.lineTo(64, 90);
+  ctx.lineTo(56, 90);
+  ctx.lineTo(56, 48);
+  ctx.lineTo(44, 49);
+  ctx.lineTo(28, 50);
+  ctx.lineTo(28, 43);
+  ctx.lineTo(54, 41);
+  ctx.closePath();
+  ctx.fill();
+  // Papelera
+  ctx.lineWidth = 4.2;
+  ctx.beginPath();
+  ctx.moveTo(12, 66);
+  ctx.lineTo(17, 90);
+  ctx.lineTo(37, 90);
+  ctx.lineTo(42, 66);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(10, 66);
+  ctx.lineTo(44, 66);
+  ctx.stroke();
+  // Papeles
+  for (const [px, py, r] of [
+    [20, 49, 5],
+    [26, 57, 4.5],
+    [21, 61, 3.5],
+  ] as [number, number, number][]) {
+    ctx.beginPath();
+    ctx.moveTo(px, py - r);
+    ctx.lineTo(px + r, py);
+    ctx.lineTo(px, py + r);
+    ctx.lineTo(px - r, py);
+    ctx.closePath();
+    ctx.fill();
+  }
+}
+
 export function drawSquarePictogram(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -1098,6 +1532,10 @@ export function drawSquarePictogram(
       y + size * 0.58
     );
     ctx.stroke();
+  } else if (id === 'door-out') {
+    drawDoorOutPictogram(ctx, x, y, size);
+  } else if (id === 'litter') {
+    drawLitterPictogram(ctx, x, y, size, def.fgColor);
   } else if (id === 'camera') {
     // Cámara de seguridad (vectorial, calcada del original: rejilla 1140×1095)
     ctx.translate(x, y);
@@ -1675,6 +2113,22 @@ export function drawMetrovalenciaCarteleriaToCanvas(
       ctx.fillStyle = '#44586A';
       ctx.fillRect(padX, padY, plaqueW, plaqueH);
     }
+    ctx.restore();
+    return { logicalWidth: width, logicalHeight: height };
+  }
+
+  if (signType === 'train-capacity') {
+    drawTrainCapacityPlate(ctx, padX, padY, plaqueW, plaqueH, '144', '606', fontFamily);
+    ctx.restore();
+    return { logicalWidth: width, logicalHeight: height };
+  }
+  if (signType === 'door-out-notice') {
+    drawDoorOutPlate(ctx, padX, padY, plaqueW, plaqueH, fontFamily);
+    ctx.restore();
+    return { logicalWidth: width, logicalHeight: height };
+  }
+  if (signType === 'authority-notice') {
+    drawAuthorityPlate(ctx, padX, padY, plaqueW, plaqueH, fontFamily);
     ctx.restore();
     return { logicalWidth: width, logicalHeight: height };
   }

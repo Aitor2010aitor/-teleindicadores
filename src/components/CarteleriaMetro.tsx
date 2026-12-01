@@ -43,6 +43,9 @@ const TIPOS: [CarteleriaSignType, string][] = [
   ['pictogram', 'Pictograma'],
   ['vertical-notice', 'Aviso vertical'],
   ['via-vertical', 'Vía vertical'],
+  ['train-capacity', 'Aforo tren'],
+  ['authority-notice', 'Aviso Agente Autoridad'],
+  ['door-out-notice', 'Puerta fuera servicio'],
 ];
 
 const FLECHAS: [CarteleriaArrow, string][] = [
