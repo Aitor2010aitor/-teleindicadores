@@ -54,7 +54,8 @@ export type CarteleriaSquarePictogramId =
   | 'pmr'
   | 'elevator'
   | 'hearing'
-  | 'exit-door';
+  | 'exit-door'
+  | 'camera';
 
 export interface SquarePictogramDef {
   id: CarteleriaSquarePictogramId;
@@ -92,6 +93,13 @@ export const SQUARE_PICTOGRAMS: SquarePictogramDef[] = [
     shortLabel: 'Salida',
     bgColor: '#F5C400',
     fgColor: '#111315',
+  },
+  {
+    id: 'camera',
+    label: 'Videovigilancia (cámara)',
+    shortLabel: 'Cámara',
+    bgColor: '#EFC84A',
+    fgColor: '#111111',
   },
 ];
 
@@ -999,6 +1007,46 @@ export function drawSquarePictogram(
       y + size * 0.58
     );
     ctx.stroke();
+  } else if (id === 'camera') {
+    // Cámara de seguridad (vectorial, calcada del original: rejilla 1140×1095)
+    ctx.translate(x, y);
+    ctx.scale(size / 1140, size / 1095);
+    ctx.translate(-65, -65);
+    ctx.strokeStyle = def.fgColor;
+    ctx.fillStyle = def.fgColor;
+    ctx.lineWidth = 28;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    for (const d of [
+      'M495 612 L320 418 Q262 410 270 470 L272 585 Q275 610 300 635 L470 825',
+      'M322 405 Q345 388 400 384 L585 374',
+      'M685 386 L985 628 Q1030 665 1030 700',
+      'M310 428 L490 612',
+      'M500 625 Q505 600 540 592 L880 562 Q905 562 925 580 L985 630',
+      'M495 625 L495 815 L555 885',
+      'M495 630 L565 705',
+      'M600 690 Q585 705 585 730 L585 905 Q585 935 620 960 L940 925 Q1015 915 1018 880 L1018 710 Q1015 660 960 655 L640 665 Q610 668 600 690 Z',
+    ]) {
+      ctx.stroke(new Path2D(d));
+    }
+    ctx.fillRect(582, 118, 100, 360);
+    ctx.beginPath();
+    ctx.ellipse(632, 488, 72, 17, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.roundRect(655, 718, 200, 187, 20);
+    ctx.fill();
+    ctx.strokeStyle = def.bgColor;
+    ctx.lineWidth = 12;
+    ctx.beginPath();
+    ctx.arc(760, 815, 62, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(760, 815, 48, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.roundRect(905, 716, 34, 156, 3);
+    ctx.fill();
   } else {
     // exit-door: open doorway rectangle with exiting right arrow
     ctx.strokeStyle = def.fgColor;
