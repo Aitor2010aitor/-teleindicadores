@@ -39,6 +39,8 @@ export type CarteleriaSizeVariant =
   | 'd485'
   | 'd348'
   | '180x180'
+  | '300x800'
+  | '300x560'
   | 'custom';
 export type CarteleriaSignType =
   | 'station'
@@ -48,7 +50,9 @@ export type CarteleriaSignType =
   | 'warning'
   | 'prohibit'
   | 'round'
-  | 'pictogram';
+  | 'pictogram'
+  | 'vertical-notice'
+  | 'via-vertical';
 
 export type CarteleriaSquarePictogramId =
   | 'pmr'
@@ -266,7 +270,7 @@ export interface CarteleriaSizeSpec {
   label: string;
   dimensionsMm: string;
   fgvRef: string;
-  kind: 'horizontal' | 'compact' | 'round' | 'square';
+  kind: 'horizontal' | 'compact' | 'round' | 'square' | 'vertical';
   canvasWidth: number;
   canvasHeight: number;
   highlight?: string;
@@ -503,6 +507,26 @@ export const CARTELERIA_SIZE_SPECS: CarteleriaSizeSpec[] = [
     highlight: 'Pictograma',
     isCommon: true,
   },
+  {
+    id: '300x800',
+    label: '300 × 800 mm · Panel vertical de avisos (tranvía)',
+    dimensionsMm: '300 × 800 mm',
+    fgvRef: 'Aviso vertical de puerta / andén',
+    kind: 'vertical',
+    canvasWidth: 300,
+    canvasHeight: 800,
+    highlight: 'Vertical',
+  },
+  {
+    id: '300x560',
+    label: '300 × 560 mm · Placa vertical de vía',
+    dimensionsMm: '300 × 560 mm',
+    fgvRef: 'Placa vertical «Vía»',
+    kind: 'vertical',
+    canvasWidth: 300,
+    canvasHeight: 560,
+    highlight: 'Vertical',
+  },
 ];
 
 function getCustomSizeNumbers(config: MetrovalenciaCarteleriaConfig): {
@@ -531,6 +555,8 @@ export function getCarteleriaDimensions(config: MetrovalenciaCarteleriaConfig): 
 } {
   const type = config.signType ?? 'station';
   const variant = config.sizeVariant ?? 'auto';
+  if (type === 'vertical-notice') return { width: 300, height: 800 };
+  if (type === 'via-vertical') return { width: 300, height: 560 };
   if (type === 'pictogram') {
     const count = Math.max(1, config.pictograms?.length ?? 1);
     if (count === 1) {
@@ -590,6 +616,8 @@ export function getCarteleriaOfficialSizeLabel(
 ): string {
   const type = config.signType ?? 'station';
   const variant = config.sizeVariant ?? 'auto';
+  if (type === 'vertical-notice') return '300 × 800 mm';
+  if (type === 'via-vertical') return '300 × 560 mm';
   if (type === 'pictogram') {
     const count = Math.max(1, config.pictograms?.length ?? 1);
     return count === 1 ? '180 × 180 mm' : `${count * 180 + (count - 1) * 20} × 180 mm`;
@@ -1529,6 +1557,68 @@ export function drawMetrovalenciaCarteleriaToCanvas(
       ctx.fillText(num, cx, cy + 44 * sr, radius * 1.35);
     }
 
+    ctx.restore();
+    return { logicalWidth: width, logicalHeight: height };
+  }
+
+  // Panel vertical de avisos del tranvía (señal acústica + hueco andén)
+  if (signType === 'vertical-notice') {
+    ctx.fillStyle = '#7C9A96';
+    ctx.fillRect(padX, padY, plaqueW, plaqueH);
+    ctx.fillStyle = '#E2B100';
+    ctx.fillRect(padX, padY + plaqueH - 40, plaqueW, 40);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const cx = padX + plaqueW / 2;
+    const bloque = (
+      pic: CarteleriaSquarePictogramId,
+      top: number,
+      fuerte: string[],
+      suave: string[]
+    ) => {
+      drawSquarePictogram(ctx, cx - 105, padY + top, 210, pic);
+      let ty = padY + top + 210 + 28;
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = `800 21px ${fontFamily}`;
+      for (const l of fuerte) {
+        ctx.fillText(l, cx, ty, plaqueW - 24);
+        ty += 25;
+      }
+      ty += 6;
+      ctx.fillStyle = '#E4EEEC';
+      ctx.font = `500 16px ${fontFamily}`;
+      for (const l of suave) {
+        ctx.fillText(l, cx, ty, plaqueW - 24);
+        ty += 20;
+      }
+    };
+    bloque(
+      'door-signal',
+      20,
+      ['No entre ni isca', 'del tramvia quan', 'senta el senyal acústic'],
+      ['No entre ni salga del', 'tranvía al oír la señal', 'acústica.']
+    );
+    bloque(
+      'tram-gap',
+      400,
+      ['Atenció al buit entre', "el tramvia i l'andana."],
+      ['Atención al hueco entre', 'el tranvía y el andén.']
+    );
+    ctx.restore();
+    return { logicalWidth: width, logicalHeight: height };
+  }
+
+  // Placa vertical de vía
+  if (signType === 'via-vertical') {
+    drawViaBadge(
+      ctx,
+      padX,
+      padY,
+      plaqueW,
+      plaqueH,
+      config.viaNumber ?? '',
+      fontFamily
+    );
     ctx.restore();
     return { logicalWidth: width, logicalHeight: height };
   }

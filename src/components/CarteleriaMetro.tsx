@@ -41,6 +41,8 @@ const TIPOS: [CarteleriaSignType, string][] = [
   ['prohibit', 'Prohibido'],
   ['round', 'Circular'],
   ['pictogram', 'Pictograma'],
+  ['vertical-notice', 'Aviso vertical'],
+  ['via-vertical', 'Vía vertical'],
 ];
 
 const FLECHAS: [CarteleriaArrow, string][] = [

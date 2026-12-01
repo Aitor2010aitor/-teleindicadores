@@ -99,6 +99,10 @@ function buildElementsFromCarteleriaConfig(
     matchingSpec?.id ??
     (config.signType === 'pictogram'
       ? '180x180'
+      : config.signType === 'vertical-notice'
+      ? '300x800'
+      : config.signType === 'via-vertical'
+      ? '300x560'
       : config.signType === 'round'
       ? 'd600'
       : config.signType === 'warning'
@@ -273,6 +277,85 @@ function buildElementsFromCarteleriaConfig(
       fontWeight: '700',
       color: '#374151',
     });
+    return { sizeId, bgColor, elements };
+  }
+
+  if (signType === 'via-vertical') {
+    elements.push({
+      id: makeId('via'),
+      type: 'via-badge',
+      label: `Vía ${(config.viaNumber ?? '').trim() || '1'}`,
+      x: dims.width / 2,
+      y: dims.height / 2,
+      width: dims.width,
+      height: dims.height,
+      rotation: 0,
+      viaNumber: (config.viaNumber ?? '').trim() || '1',
+    });
+    return { sizeId, bgColor, elements };
+  }
+
+  if (signType === 'vertical-notice') {
+    elements.push({
+      id: makeId('bg'),
+      type: 'rect',
+      label: 'Fondo panel',
+      x: dims.width / 2,
+      y: dims.height / 2,
+      width: dims.width,
+      height: dims.height,
+      rotation: 0,
+      color: '#7C9A96',
+      cornerRadius: 0,
+    });
+    elements.push({
+      id: makeId('bg'),
+      type: 'rect',
+      label: 'Franja amarilla',
+      x: dims.width / 2,
+      y: dims.height - 20,
+      width: dims.width,
+      height: 40,
+      rotation: 0,
+      color: '#E2B100',
+      cornerRadius: 0,
+    });
+    const bloques: [CarteleriaSquarePictogramId, number, string[], string[]][] = [
+      ['door-signal', 20, ['No entre ni isca', 'del tramvia quan', 'senta el senyal acústic'], ['No entre ni salga del', 'tranvía al oír la señal', 'acústica.']],
+      ['tram-gap', 400, ['Atenció al buit entre', "el tramvia i l'andana."], ['Atención al hueco entre', 'el tranvía y el andén.']],
+    ];
+    for (const [pic, top, fuerte, suave] of bloques) {
+      const def = SQUARE_PICTOGRAMS.find((p) => p.id === pic) ?? SQUARE_PICTOGRAMS[0];
+      elements.push({
+        id: makeId('pic'),
+        type: 'pictogram',
+        label: def.label,
+        x: dims.width / 2,
+        y: top + 105,
+        width: 210,
+        height: 210,
+        rotation: 0,
+        pictogramId: pic,
+      });
+      let ty = top + 238;
+      for (const l of fuerte) {
+        elements.push({
+          id: makeId('txt'), type: 'text', label: 'Texto', x: dims.width / 2, y: ty,
+          width: dims.width - 24, height: 26, rotation: 0, text: l, fontSize: 21,
+          fontStyle: config.fontStyle ?? 'original', fontWeight: '800', color: '#FFFFFF',
+        });
+        ty += 25;
+      }
+      ty += 6;
+      for (const l of suave) {
+        elements.push({
+          id: makeId('txt'), type: 'text', label: 'Texto', x: dims.width / 2, y: ty,
+          width: dims.width - 24, height: 22, rotation: 0, text: l, fontSize: 16,
+          fontStyle: config.fontStyle ?? 'original', fontWeight: '600', color: '#E4EEEC',
+        });
+        ty += 20;
+      }
+    }
     return { sizeId, bgColor, elements };
   }
 
@@ -1236,7 +1319,7 @@ export function MetrovalenciaFreeEditor({
             onPointerUp={handlePointerUp}
             onPointerCancel={handlePointerUp}
             className={`block h-auto touch-none select-none cursor-grab active:cursor-grabbing ${
-              activeSizeSpec.kind === 'round' || activeSizeSpec.kind === 'square'
+              activeSizeSpec.kind === 'round' || activeSizeSpec.kind === 'square' || activeSizeSpec.kind === 'vertical'
                 ? 'w-full max-w-[360px]'
                 : activeSizeSpec.kind === 'compact'
                 ? 'w-full max-w-[560px]'
