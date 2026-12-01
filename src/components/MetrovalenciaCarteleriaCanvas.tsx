@@ -1550,12 +1550,8 @@ export function drawMetrovalenciaCarteleriaToCanvas(
     const badgeGap = Math.round(18 * sy);
     const badgeY = cy - badgeSize / 2;
     for (const b of badges) {
-      const cachedImg = b.id ? lineIconCache.get(b.id) : undefined;
-      if (cachedImg && cachedImg.complete && cachedImg.naturalWidth > 0) {
-        ctx.drawImage(cachedImg, cursorX, badgeY, badgeSize, badgeSize);
-      } else {
-        drawLineBadge(ctx, cursorX, badgeY, badgeSize, b.label, b.color, b.textColor);
-      }
+      // Vectorial (nítido a cualquier tamaño); los PNG de 120 px se pixelaban al exportar
+      drawLineBadge(ctx, cursorX, badgeY, badgeSize, b.label, b.color, b.textColor);
       cursorX += badgeSize + badgeGap;
     }
     cursorX += Math.round(24 * sy);
@@ -1665,7 +1661,7 @@ export async function exportMetrovalenciaCarteleriaToPngBlob(
 ): Promise<Blob | null> {
   await ensureCarteleriaIconsLoaded(config.lines, config.showLogo);
   const offscreen = document.createElement('canvas');
-  drawMetrovalenciaCarteleriaToCanvas(offscreen, config, withFrame, 1.5);
+  drawMetrovalenciaCarteleriaToCanvas(offscreen, config, withFrame, 3);
   return new Promise((resolve) => {
     offscreen.toBlob((blob) => resolve(blob), 'image/png');
   });
