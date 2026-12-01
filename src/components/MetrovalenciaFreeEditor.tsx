@@ -28,6 +28,7 @@ import {
   getCarteleriaDimensions,
   getLoadedLineIcon,
   getLoadedMetroLogo,
+  getLoadedAvisoTranvia,
   resolveFontStack,
   type CarteleriaArrow,
   type CarteleriaFontStyle,
@@ -38,6 +39,7 @@ import {
 
 export type FreeElementType =
   | 'logo-m'
+  | 'aviso-image'
   | 'line-badge'
   | 'via-badge'
   | 'pictogram'
@@ -100,7 +102,7 @@ function buildElementsFromCarteleriaConfig(
     (config.signType === 'pictogram'
       ? '180x180'
       : config.signType === 'vertical-notice'
-      ? '300x800'
+      ? '300x707'
       : config.signType === 'via-vertical'
       ? '300x560'
       : config.signType === 'round'
@@ -297,65 +299,15 @@ function buildElementsFromCarteleriaConfig(
 
   if (signType === 'vertical-notice') {
     elements.push({
-      id: makeId('bg'),
-      type: 'rect',
-      label: 'Fondo panel',
+      id: makeId('aviso'),
+      type: 'aviso-image',
+      label: 'Panel de avisos del tranvía',
       x: dims.width / 2,
       y: dims.height / 2,
       width: dims.width,
       height: dims.height,
       rotation: 0,
-      color: '#7C9A96',
-      cornerRadius: 0,
     });
-    elements.push({
-      id: makeId('bg'),
-      type: 'rect',
-      label: 'Franja amarilla',
-      x: dims.width / 2,
-      y: dims.height - 20,
-      width: dims.width,
-      height: 40,
-      rotation: 0,
-      color: '#E2B100',
-      cornerRadius: 0,
-    });
-    const bloques: [CarteleriaSquarePictogramId, number, string[], string[]][] = [
-      ['door-signal', 20, ['No entre ni isca', 'del tramvia quan', 'senta el senyal acústic'], ['No entre ni salga del', 'tranvía al oír la señal', 'acústica.']],
-      ['tram-gap', 400, ['Atenció al buit entre', "el tramvia i l'andana."], ['Atención al hueco entre', 'el tranvía y el andén.']],
-    ];
-    for (const [pic, top, fuerte, suave] of bloques) {
-      const def = SQUARE_PICTOGRAMS.find((p) => p.id === pic) ?? SQUARE_PICTOGRAMS[0];
-      elements.push({
-        id: makeId('pic'),
-        type: 'pictogram',
-        label: def.label,
-        x: dims.width / 2,
-        y: top + 105,
-        width: 210,
-        height: 210,
-        rotation: 0,
-        pictogramId: pic,
-      });
-      let ty = top + 238;
-      for (const l of fuerte) {
-        elements.push({
-          id: makeId('txt'), type: 'text', label: 'Texto', x: dims.width / 2, y: ty,
-          width: dims.width - 24, height: 26, rotation: 0, text: l, fontSize: 21,
-          fontStyle: config.fontStyle ?? 'original', fontWeight: '800', color: '#FFFFFF',
-        });
-        ty += 25;
-      }
-      ty += 6;
-      for (const l of suave) {
-        elements.push({
-          id: makeId('txt'), type: 'text', label: 'Texto', x: dims.width / 2, y: ty,
-          width: dims.width - 24, height: 22, rotation: 0, text: l, fontSize: 16,
-          fontStyle: config.fontStyle ?? 'original', fontWeight: '600', color: '#E4EEEC',
-        });
-        ty += 20;
-      }
-    }
     return { sizeId, bgColor, elements };
   }
 
@@ -607,6 +559,14 @@ function drawFreeElement(
       ctx.strokeStyle = el.strokeColor;
       ctx.lineWidth = el.strokeWidth ?? 4;
       ctx.stroke();
+    }
+  } else if (el.type === 'aviso-image') {
+    const av = getLoadedAvisoTranvia();
+    if (av) {
+      ctx.drawImage(av, -el.width / 2, -el.height / 2, el.width, el.height);
+    } else {
+      ctx.fillStyle = '#44586A';
+      ctx.fillRect(-el.width / 2, -el.height / 2, el.width, el.height);
     }
   } else if (el.type === 'logo-m') {
     const r = Math.min(el.width, el.height) / 2;

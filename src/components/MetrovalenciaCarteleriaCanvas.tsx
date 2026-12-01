@@ -39,7 +39,7 @@ export type CarteleriaSizeVariant =
   | 'd485'
   | 'd348'
   | '180x180'
-  | '300x800'
+  | '300x707'
   | '300x560'
   | 'custom';
 export type CarteleriaSignType =
@@ -112,21 +112,21 @@ export const SQUARE_PICTOGRAMS: SquarePictogramDef[] = [
     id: 'door-signal',
     label: 'No entrar ni salir con la señal acústica',
     shortLabel: 'Señal acústica',
-    bgColor: '#F4F4F1',
+    bgColor: '#EAE7CF',
     fgColor: '#111111',
   },
   {
     id: 'tram-gap',
     label: 'Atención al hueco tranvía-andén',
     shortLabel: 'Hueco andén',
-    bgColor: '#F4F4F1',
+    bgColor: '#EAE7CF',
     fgColor: '#111111',
   },
   {
     id: 'person-ring',
     label: 'Persona en círculo',
     shortLabel: 'Persona',
-    bgColor: '#F4F4F1',
+    bgColor: '#EAE7CF',
     fgColor: '#111111',
   },
 ];
@@ -206,6 +206,33 @@ function loadMetroLogo(): Promise<HTMLImageElement | null> {
   return metroLogoPromise;
 }
 
+let avisoImg: HTMLImageElement | undefined;
+let avisoPromise: Promise<HTMLImageElement | null> | null = null;
+
+export function loadAvisoTranvia(): Promise<HTMLImageElement | null> {
+  if (typeof Image === 'undefined') return Promise.resolve(null);
+  if (avisoPromise) return avisoPromise;
+  avisoPromise = new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      avisoImg = img;
+      resolve(img);
+    };
+    img.onerror = () => {
+      avisoPromise = null;
+      resolve(null);
+    };
+    img.src = getLineIconUrl('aviso-tranvia.png');
+  });
+  return avisoPromise;
+}
+
+export function getLoadedAvisoTranvia(): HTMLImageElement | undefined {
+  return avisoImg && avisoImg.complete && avisoImg.naturalWidth > 0
+    ? avisoImg
+    : undefined;
+}
+
 export function getLoadedLineIcon(id: string): HTMLImageElement | undefined {
   const img = lineIconCache.get(id);
   return img && img.complete && img.naturalWidth > 0 ? img : undefined;
@@ -225,6 +252,7 @@ export async function ensureCarteleriaIconsLoaded(lineIds: string[], includeLogo
   if (includeLogo) {
     tasks.push(loadMetroLogo());
   }
+  tasks.push(loadAvisoTranvia());
   if (typeof document !== 'undefined' && document.fonts) {
     tasks.push(
       Promise.allSettled([
@@ -508,13 +536,13 @@ export const CARTELERIA_SIZE_SPECS: CarteleriaSizeSpec[] = [
     isCommon: true,
   },
   {
-    id: '300x800',
-    label: '300 × 800 mm · Panel vertical de avisos (tranvía)',
-    dimensionsMm: '300 × 800 mm',
+    id: '300x707',
+    label: '300 × 707 mm · Panel vertical de avisos (tranvía)',
+    dimensionsMm: '300 × 707 mm',
     fgvRef: 'Aviso vertical de puerta / andén',
     kind: 'vertical',
     canvasWidth: 300,
-    canvasHeight: 800,
+    canvasHeight: 707,
     highlight: 'Vertical',
   },
   {
@@ -555,7 +583,7 @@ export function getCarteleriaDimensions(config: MetrovalenciaCarteleriaConfig): 
 } {
   const type = config.signType ?? 'station';
   const variant = config.sizeVariant ?? 'auto';
-  if (type === 'vertical-notice') return { width: 300, height: 800 };
+  if (type === 'vertical-notice') return { width: 300, height: 707 };
   if (type === 'via-vertical') return { width: 300, height: 560 };
   if (type === 'pictogram') {
     const count = Math.max(1, config.pictograms?.length ?? 1);
@@ -616,7 +644,7 @@ export function getCarteleriaOfficialSizeLabel(
 ): string {
   const type = config.signType ?? 'station';
   const variant = config.sizeVariant ?? 'auto';
-  if (type === 'vertical-notice') return '300 × 800 mm';
+  if (type === 'vertical-notice') return '300 × 707 mm';
   if (type === 'via-vertical') return '300 × 560 mm';
   if (type === 'pictogram') {
     const count = Math.max(1, config.pictograms?.length ?? 1);
@@ -1110,13 +1138,150 @@ export function drawSquarePictogram(
     ctx.beginPath();
     ctx.roundRect(905, 716, 34, 156, 3);
     ctx.fill();
-  } else if (
-    id === 'door-signal' ||
-    id === 'tram-gap' ||
-    id === 'person-ring'
-  ) {
+  } else if (id === 'door-signal' || id === 'tram-gap') {
+    // Calcado del cartel original (rejilla ~610×610)
+    const red = '#A8121A';
+    ctx.translate(x, y);
+    ctx.scale(size / 610, size / 610);
+    ctx.fillStyle = def.fgColor;
+    ctx.strokeStyle = def.fgColor;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    const ln = (pts: number[][], w: number, color = def.fgColor) => {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = w;
+      ctx.beginPath();
+      ctx.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+      ctx.stroke();
+    };
+    const disc = (cx: number, cy: number, r: number) => {
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+    };
+    if (id === 'door-signal') {
+      ctx.translate(-60, -50);
+      // Marco de la puerta
+      ctx.lineCap = 'butt';
+      ctx.lineJoin = 'miter';
+      ctx.strokeStyle = def.fgColor;
+      ctx.lineWidth = 12;
+      ctx.strokeRect(205, 80, 355, 460);
+      ln([[330, 85], [330, 535]], 9);
+      ln([[442, 85], [442, 535]], 9);
+      ln([[208, 325], [330, 325]], 7);
+      ln([[442, 322], [558, 322]], 7);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      // Ventanas con esquina redondeada
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.moveTo(218, 112);
+      ctx.lineTo(285, 112);
+      ctx.quadraticCurveTo(310, 112, 310, 140);
+      ctx.lineTo(310, 295);
+      ctx.quadraticCurveTo(310, 325, 285, 325);
+      ctx.lineTo(218, 325);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(458, 300);
+      ctx.lineTo(458, 140);
+      ctx.quadraticCurveTo(458, 112, 485, 112);
+      ctx.lineTo(550, 112);
+      ctx.stroke();
+      // Altavoz
+      ctx.beginPath();
+      ctx.moveTo(85, 138);
+      ctx.lineTo(108, 138);
+      ctx.lineTo(135, 115);
+      ctx.lineTo(135, 190);
+      ctx.lineTo(108, 165);
+      ctx.lineTo(85, 165);
+      ctx.closePath();
+      ctx.fill();
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.arc(140, 152, 24, -0.9, 0.9);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(140, 152, 46, -0.9, 0.9);
+      ctx.stroke();
+      // Persona entrando
+      disc(405, 215, 32);
+      ln([[330, 308], [415, 278]], 30);
+      ln([[470, 262], [440, 395]], 80);
+      ln([[440, 395], [405, 512]], 42);
+      ln([[485, 380], [548, 505]], 40);
+      ln([[505, 255], [572, 285]], 28);
+      // Tachado
+      ln([[298, 468], [600, 188]], 38, red);
+      // Flechas hacia dentro
+      ln([[190, 600], [320, 600]], 18, red);
+      ctx.fillStyle = red;
+      ctx.beginPath();
+      ctx.moveTo(310, 574);
+      ctx.lineTo(358, 600);
+      ctx.lineTo(310, 626);
+      ctx.closePath();
+      ctx.fill();
+      ln([[570, 600], [440, 600]], 18, red);
+      ctx.beginPath();
+      ctx.moveTo(450, 574);
+      ctx.lineTo(402, 600);
+      ctx.lineTo(450, 626);
+      ctx.closePath();
+      ctx.fill();
+    } else {
+      ctx.translate(-20, -20);
+      // Carrocería del tranvía (medio tren)
+      ctx.fillStyle = def.fgColor;
+      ctx.beginPath();
+      ctx.moveTo(245, 20);
+      ctx.lineTo(295, 20);
+      ctx.lineTo(295, 480);
+      ctx.quadraticCurveTo(295, 520, 288, 542);
+      ctx.quadraticCurveTo(278, 585, 230, 586);
+      ctx.lineTo(15, 586);
+      ctx.lineTo(15, 312);
+      ctx.quadraticCurveTo(215, 310, 238, 235);
+      ctx.quadraticCurveTo(245, 215, 245, 170);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillRect(140, 585, 48, 62);
+      // Rueda/ventana redonda
+      ctx.fillStyle = def.bgColor;
+      ctx.beginPath();
+      ctx.arc(190, 408, 50, 0, Math.PI * 2);
+      ctx.fill();
+      // Andén con escalón
+      ctx.fillStyle = def.fgColor;
+      ctx.fillRect(328, 468, 340, 47);
+      ctx.fillRect(395, 465, 270, 190);
+      // Persona caminando
+      disc(463, 98, 33);
+      ln([[462, 190], [448, 300]], 62);
+      ln([[448, 300], [443, 462]], 40);
+      ln([[470, 350], [525, 425]], 34);
+      ln([[430, 235], [395, 285]], 30);
+      ln([[522, 215], [522, 290]], 30);
+      // Flecha roja y círculo
+      ctx.fillStyle = red;
+      ctx.fillRect(317, 285, 10, 48);
+      ctx.beginPath();
+      ctx.moveTo(298, 328);
+      ctx.lineTo(346, 328);
+      ctx.lineTo(322, 380);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = red;
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.arc(318, 478, 70, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  } else if (id === 'person-ring') {
     // Rejilla 100×100 con margen
-    const red = '#D7263D';
     ctx.translate(x, y);
     ctx.scale(size / 100, size / 100);
     ctx.strokeStyle = def.fgColor;
@@ -1137,67 +1302,7 @@ export function drawSquarePictogram(
       ctx.stroke();
     };
 
-    if (id === 'door-signal') {
-      // Puerta del tranvía (marco con montantes)
-      ctx.lineWidth = 2.6;
-      ctx.strokeStyle = def.fgColor;
-      ctx.strokeRect(24, 12, 62, 64);
-      line([[44, 12], [44, 76]], 2.6);
-      line([[66, 12], [66, 76]], 2.6);
-      // Altavoz
-      ctx.beginPath();
-      ctx.moveTo(8, 16);
-      ctx.lineTo(13, 16);
-      ctx.lineTo(19, 11);
-      ctx.lineTo(19, 29);
-      ctx.lineTo(13, 24);
-      ctx.lineTo(8, 24);
-      ctx.closePath();
-      ctx.fill();
-      // Persona entrando
-      dot(62, 30, 5.5);
-      line([[60, 38], [56, 56]], 6);
-      line([[58, 44], [74, 52]], 4);
-      line([[58, 44], [46, 54]], 4);
-      line([[56, 56], [64, 72]], 5);
-      line([[56, 56], [46, 72]], 5);
-      // Tachado rojo
-      line([[84, 12], [34, 62]], 4, red);
-      // Flechas rojas hacia dentro
-      line([[16, 88], [36, 88]], 3, red);
-      line([[30, 82], [37, 88], [30, 94]], 3, red);
-      line([[84, 88], [64, 88]], 3, red);
-      line([[70, 82], [63, 88], [70, 94]], 3, red);
-    } else if (id === 'tram-gap') {
-      // Carrocería del tranvía (izquierda, con curva inferior)
-      ctx.fillStyle = def.fgColor;
-      ctx.beginPath();
-      ctx.moveTo(6, 8);
-      ctx.lineTo(24, 8);
-      ctx.lineTo(24, 54);
-      ctx.quadraticCurveTo(24, 72, 42, 72);
-      ctx.lineTo(42, 94);
-      ctx.lineTo(6, 94);
-      ctx.closePath();
-      ctx.fill();
-      // Andén (derecha, más bajo)
-      ctx.fillRect(52, 66, 44, 28);
-      // Persona caminando
-      dot(70, 20, 6);
-      line([[69, 29], [69, 48]], 7);
-      line([[69, 48], [60, 64]], 6);
-      line([[69, 48], [78, 62], [80, 66]], 6);
-      line([[68, 33], [58, 42]], 4.5);
-      line([[69, 33], [80, 40]], 4.5);
-      // Flecha roja hacia el hueco + círculo rojo
-      line([[38, 36], [38, 56]], 3, red);
-      line([[32, 50], [38, 57], [44, 50]], 3, red);
-      ctx.strokeStyle = red;
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(46, 74, 8, 0, Math.PI * 2);
-      ctx.stroke();
-    } else {
+    {
       // Persona en círculo
       ctx.strokeStyle = '#6E1D1D';
       ctx.lineWidth = 5;
@@ -1561,49 +1666,15 @@ export function drawMetrovalenciaCarteleriaToCanvas(
     return { logicalWidth: width, logicalHeight: height };
   }
 
-  // Panel vertical de avisos del tranvía (señal acústica + hueco andén)
+  // Panel vertical de avisos del tranvía (imagen original, sin retocar)
   if (signType === 'vertical-notice') {
-    ctx.fillStyle = '#7C9A96';
-    ctx.fillRect(padX, padY, plaqueW, plaqueH);
-    ctx.fillStyle = '#E2B100';
-    ctx.fillRect(padX, padY + plaqueH - 40, plaqueW, 40);
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    const cx = padX + plaqueW / 2;
-    const bloque = (
-      pic: CarteleriaSquarePictogramId,
-      top: number,
-      fuerte: string[],
-      suave: string[]
-    ) => {
-      drawSquarePictogram(ctx, cx - 105, padY + top, 210, pic);
-      let ty = padY + top + 210 + 28;
-      ctx.fillStyle = '#FFFFFF';
-      ctx.font = `800 21px ${fontFamily}`;
-      for (const l of fuerte) {
-        ctx.fillText(l, cx, ty, plaqueW - 24);
-        ty += 25;
-      }
-      ty += 6;
-      ctx.fillStyle = '#E4EEEC';
-      ctx.font = `500 16px ${fontFamily}`;
-      for (const l of suave) {
-        ctx.fillText(l, cx, ty, plaqueW - 24);
-        ty += 20;
-      }
-    };
-    bloque(
-      'door-signal',
-      20,
-      ['No entre ni isca', 'del tramvia quan', 'senta el senyal acústic'],
-      ['No entre ni salga del', 'tranvía al oír la señal', 'acústica.']
-    );
-    bloque(
-      'tram-gap',
-      400,
-      ['Atenció al buit entre', "el tramvia i l'andana."],
-      ['Atención al hueco entre', 'el tranvía y el andén.']
-    );
+    const img = getLoadedAvisoTranvia();
+    if (img) {
+      ctx.drawImage(img, padX, padY, plaqueW, plaqueH);
+    } else {
+      ctx.fillStyle = '#44586A';
+      ctx.fillRect(padX, padY, plaqueW, plaqueH);
+    }
     ctx.restore();
     return { logicalWidth: width, logicalHeight: height };
   }

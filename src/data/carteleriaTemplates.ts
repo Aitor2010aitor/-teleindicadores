@@ -444,10 +444,10 @@ export const CARTELERIA_CATALOG: CarteleriaCatalogItem[] = [
     title: 'Panel vertical de avisos · Tranvía',
     category: 'avisos',
     fgvRef: 'Aviso de puerta y andén',
-    dimensionsMm: '300 × 800 mm',
+    dimensionsMm: '300 × 707 mm',
     sizeNote: 'Panel completo con texto en valenciano y castellano',
     description: 'Señal acústica («No entre ni isca…») y hueco tranvía-andén («Atenció al buit…»), con franja amarilla.',
-    config: { ...BASE, signType: 'vertical-notice', sizeVariant: '300x800', showLogo: false, lines: [] },
+    config: { ...BASE, signType: 'vertical-notice', sizeVariant: '300x707', showLogo: false, lines: [] },
   },
   {
     id: 'pictograma-senal-acustica',
