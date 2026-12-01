@@ -271,7 +271,7 @@ export async function ensureCarteleriaIconsLoaded(lineIds: string[], includeLogo
     .map((id) => METROVALENCIA_LINES.find((l) => l.id === id))
     .filter((d): d is MetrovalenciaLineDef => Boolean(d))
     .map((d) => loadLineIcon(d));
-  if (includeLogo) {
+  if (includeLogo || true) {
     tasks.push(loadMetroLogo());
   }
   tasks.push(loadAvisoTranvia());
@@ -1093,6 +1093,41 @@ function drawSegLine(
   }
 }
 
+let invertedLogo: HTMLCanvasElement | undefined;
+let invertedLogoSrc: HTMLImageElement | undefined;
+
+/** Logo de Metrovalencia en negativo (círculo blanco, «m» roja) para fondos rojos. */
+function getInvertedMetroLogo(): HTMLCanvasElement | undefined {
+  const img = getLoadedMetroLogo();
+  if (!img) return undefined;
+  if (invertedLogo && invertedLogoSrc === img) return invertedLogo;
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const g = c.getContext('2d');
+  if (!g) return undefined;
+  g.drawImage(img, 0, 0, 256, 256);
+  const data = g.getImageData(0, 0, 256, 256);
+  const d = data.data;
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i + 3] === 0) continue;
+    const isRed = d[i] > 150 && d[i + 1] < d[i] * 0.6;
+    if (isRed) {
+      d[i] = 255;
+      d[i + 1] = 255;
+      d[i + 2] = 255;
+    } else {
+      d[i] = 213;
+      d[i + 1] = 23;
+      d[i + 2] = 31;
+    }
+  }
+  g.putImageData(data, 0, 0);
+  invertedLogo = c;
+  invertedLogoSrc = img;
+  return c;
+}
+
 export function drawAuthorityPlate(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -1112,11 +1147,15 @@ export function drawAuthorityPlate(
   ctx.fillStyle = '#FFFFFF';
   ctx.textBaseline = 'alphabetic';
   ctx.textAlign = 'left';
-  ctx.font = `italic 700 30px ${fontFamily}`;
-  ctx.fillText('metrovalencia', 40, 272);
-  ctx.beginPath();
-  ctx.arc(24, 262, 12, 0, Math.PI * 2);
-  ctx.fill();
+  const logo = getInvertedMetroLogo();
+  if (logo) {
+    ctx.drawImage(logo, 28, 241, 42, 42);
+    ctx.font = `italic 700 31px ${fontFamily}`;
+    ctx.fillText('etrovalencia', 72, 272);
+  } else {
+    ctx.font = `italic 700 30px ${fontFamily}`;
+    ctx.fillText('metrovalencia', 40, 272);
+  }
   ctx.textAlign = 'right';
   ctx.font = `800 17px ${fontFamily}`;
   ctx.fillText('Ferrocarrils de la Generalitat Valenciana', 976, 276);
@@ -1294,59 +1333,64 @@ function drawLitterPictogram(
   ctx.scale(size / 100, size / 100);
   ctx.fillStyle = fg;
   ctx.strokeStyle = fg;
-  ctx.lineCap = 'butt';
   ctx.lineJoin = 'miter';
+  ctx.lineCap = 'butt';
   // Cabeza
   ctx.beginPath();
-  ctx.arc(66, 20, 10, 0, Math.PI * 2);
+  ctx.arc(69, 19, 11, 0, Math.PI * 2);
   ctx.fill();
-  // Torso y brazo izquierdo
+  // Torso
   ctx.beginPath();
-  ctx.moveTo(54, 34);
-  ctx.lineTo(80, 34);
-  ctx.quadraticCurveTo(88, 34, 88, 44);
-  ctx.lineTo(88, 62);
-  ctx.lineTo(80, 62);
-  ctx.lineTo(80, 48);
-  ctx.lineTo(76, 48);
-  ctx.lineTo(76, 90);
-  ctx.lineTo(68, 90);
-  ctx.lineTo(68, 62);
-  ctx.lineTo(64, 62);
-  ctx.lineTo(64, 90);
-  ctx.lineTo(56, 90);
-  ctx.lineTo(56, 48);
-  ctx.lineTo(44, 49);
-  ctx.lineTo(28, 50);
-  ctx.lineTo(28, 43);
-  ctx.lineTo(54, 41);
+  ctx.roundRect(54, 34, 27, 32, [3, 0, 0, 0]);
+  ctx.fill();
+  // Hombro y brazo derecho (colgando)
+  ctx.beginPath();
+  ctx.moveTo(78, 34);
+  ctx.lineTo(82, 34);
+  ctx.quadraticCurveTo(91, 34, 91, 44);
+  ctx.lineTo(91, 66);
+  ctx.lineTo(83, 66);
+  ctx.lineTo(83, 44);
+  ctx.lineTo(78, 44);
   ctx.closePath();
   ctx.fill();
-  // Papelera
+  // Piernas
+  ctx.fillRect(54, 64, 11, 28);
+  ctx.fillRect(70, 64, 11, 28);
+  // Brazo izquierdo extendido, ligeramente inclinado hacia abajo
+  ctx.beginPath();
+  ctx.moveTo(56, 34);
+  ctx.lineTo(56, 46);
+  ctx.lineTo(30, 47);
+  ctx.lineTo(30, 38);
+  ctx.closePath();
+  ctx.fill();
+  // Papelera (contorno abierto en V con borde)
+  ctx.lineWidth = 4.6;
+  ctx.beginPath();
+  ctx.moveTo(13, 70);
+  ctx.lineTo(18, 91);
+  ctx.lineTo(40, 91);
+  ctx.lineTo(45, 70);
+  ctx.stroke();
   ctx.lineWidth = 4.2;
   ctx.beginPath();
-  ctx.moveTo(12, 66);
-  ctx.lineTo(17, 90);
-  ctx.lineTo(37, 90);
-  ctx.lineTo(42, 66);
+  ctx.moveTo(8, 69);
+  ctx.lineTo(50, 69);
   ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(10, 66);
-  ctx.lineTo(44, 66);
-  ctx.stroke();
-  // Papeles
-  for (const [px, py, r] of [
-    [20, 49, 5],
-    [26, 57, 4.5],
-    [21, 61, 3.5],
-  ] as [number, number, number][]) {
+  // Papeles cayendo
+  for (const [px, py, r, rot] of [
+    [17, 44, 5.5, 0.75],
+    [27, 55, 5.5, 0.6],
+    [18, 61, 4, 0.8],
+  ] as [number, number, number, number][]) {
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.rotate(rot);
     ctx.beginPath();
-    ctx.moveTo(px, py - r);
-    ctx.lineTo(px + r, py);
-    ctx.lineTo(px, py + r);
-    ctx.lineTo(px - r, py);
-    ctx.closePath();
+    ctx.roundRect(-r, -r, r * 2, r * 2, 1);
     ctx.fill();
+    ctx.restore();
   }
 }
 
