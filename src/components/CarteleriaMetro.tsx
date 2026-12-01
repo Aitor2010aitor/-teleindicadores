@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Download } from 'lucide-react';
 import {
   CARTELERIA_CATALOG,
@@ -82,6 +82,17 @@ export function CarteleriaMetro() {
   const [cambios, setCambios] = useState<Record<string, Partial<MetrovalenciaCarteleriaConfig>>>({});
   const [aviso, setAviso] = useState('');
   const [conMarco, setConMarco] = useState(false);
+  const [panelW, setPanelW] = useState(560);
+  const [previewW, setPreviewW] = useState<number | null>(null);
+  const rejilla = useRef<HTMLDivElement>(null);
+  const [panelH, setPanelH] = useState<number | null>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  // La vista previa conserva su tamaño: se mide una vez y no se encoge al ensanchar el panel
+  useEffect(() => {
+    if (vista !== 'plantillas' || previewW !== null || !rejilla.current) return;
+    if (window.innerWidth < 1024) return;
+    setPreviewW(Math.max(rejilla.current.clientWidth - 560 - 24, 400));
+  }, [vista, previewW]);
 
   const lista = useMemo(
     () => CARTELERIA_CATALOG.filter((i) => categoria === 'todas' || i.category === categoria),
@@ -157,7 +168,13 @@ export function CarteleriaMetro() {
         />
       ) : (
         <>
-        <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
+        <div
+          ref={rejilla}
+          className={`grid gap-6 lg:items-start ${
+            previewW === null ? 'lg:grid-cols-[minmax(0,1fr)_560px]' : 'lg:grid-cols-[var(--vw)_var(--pw)]'
+          }`}
+          style={{ '--pw': `${panelW}px`, '--vw': `${previewW ?? 0}px` } as React.CSSProperties}
+        >
           <section aria-label="Vista previa de la cartelería" className="flex flex-col gap-4">
             <div className="rounded-xl border border-neutral-200 bg-white p-4 sm:p-6">
               <MetrovalenciaCarteleriaCanvas config={config} withFrame={conMarco} />
@@ -175,7 +192,28 @@ export function CarteleriaMetro() {
             </div>
           </section>
 
-          <section className="rounded-xl border border-neutral-200 bg-white p-5">
+          <div ref={panelRef} className="relative">
+          <div
+            role="separator"
+            aria-label="Arrastra la esquina para cambiar el tamaño del panel (doble clic para restablecer)"
+            title="Arrastra para cambiar el tamaño (doble clic: restablecer)"
+            className="absolute bottom-1 right-1 z-10 hidden h-6 w-6 cursor-nwse-resize touch-none select-none items-end justify-end text-neutral-400 hover:text-amber-600 lg:flex"
+            onDoubleClick={() => { setPanelW(560); setPanelH(null); }}
+            onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
+            onPointerMove={(e) => {
+              if (!e.currentTarget.hasPointerCapture(e.pointerId) || !panelRef.current) return;
+              const r = panelRef.current.getBoundingClientRect();
+              setPanelW(Math.round(Math.min(Math.max(e.clientX - r.left + 4, 340), window.innerWidth - r.left - 16)));
+              setPanelH(Math.round(Math.min(Math.max(e.clientY - r.top + 4, 240), 4000)));
+            }}
+            onPointerUp={(e) => e.currentTarget.releasePointerCapture(e.pointerId)}
+          >
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+              <path d="M14 5 5 14M14 10l-4 4" />
+            </svg>
+          </div>
+
+          <section style={panelH ? { height: panelH } : undefined} className="overflow-auto rounded-xl border border-neutral-200 bg-white p-5">
             <h2 className="text-base font-semibold text-neutral-900">Plantilla</h2>
 
             <div className="mt-3 flex flex-wrap gap-1.5">
@@ -184,7 +222,16 @@ export function CarteleriaMetro() {
                   key={c.id}
                   type="button"
                   aria-pressed={categoria === c.id}
-                  onClick={() => setCategoria(c.id)}
+                  onClick={() => {
+                    setCategoria(c.id);
+                    // Si la plantilla actual no pertenece a la categoría, cargar la primera de ella
+                    const primera = CARTELERIA_CATALOG.find(
+                      (i) => c.id === 'todas' || i.category === c.id
+                    );
+                    if (primera && primera.id !== item.id && item.category !== c.id && c.id !== 'todas') {
+                      setItemId(primera.id);
+                    }
+                  }}
                   className={`cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium ${
                     categoria === c.id
                       ? 'bg-neutral-900 text-white'
@@ -250,34 +297,26 @@ export function CarteleriaMetro() {
               </div>
             </div>
 
-            <div className="mt-4 grid grid-cols-2 gap-3 text-sm font-medium text-neutral-700">
-              <label>
-                Tipo de cartel
-                <select
-                  value={config.signType ?? 'station'}
-                  onChange={(e) => set({ signType: e.target.value as CarteleriaSignType })}
-                  className={campo}
-                >
-                  {TIPOS.map(([id, l]) => (
-                    <option key={id} value={id}>{l}</option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Tamaño
-                <select
-                  value={config.sizeVariant ?? 'auto'}
-                  onChange={(e) => set({ sizeVariant: e.target.value as CarteleriaSizeVariant })}
-                  className={campo}
-                >
-                  <option value="auto">Automático</option>
-                  {CARTELERIA_SIZE_SPECS.map((z) => (
-                    <option key={z.id} value={z.id}>{z.label}</option>
-                  ))}
-                  <option value="custom">Personalizado (mm)</option>
-                </select>
-              </label>
-            </div>
+            <Botones
+              titulo="Tipo de cartel"
+              valor={config.signType ?? 'station'}
+              opciones={TIPOS.map(([id, l]) => [id, l] as [string, string])}
+              onChange={(v) => set({ signType: v as CarteleriaSignType })}
+            />
+            <label className="mt-4 block text-sm font-medium text-neutral-700">
+              Tamaño
+              <select
+                value={config.sizeVariant ?? 'auto'}
+                onChange={(e) => set({ sizeVariant: e.target.value as CarteleriaSizeVariant })}
+                className={campo}
+              >
+                <option value="auto">Automático</option>
+                {CARTELERIA_SIZE_SPECS.map((z) => (
+                  <option key={z.id} value={z.id}>{z.label}</option>
+                ))}
+                <option value="custom">Personalizado (mm)</option>
+              </select>
+            </label>
 
             {config.sizeVariant === 'custom' && (
               <div className="mt-3 grid grid-cols-2 gap-3 text-sm font-medium text-neutral-700">
@@ -294,73 +333,77 @@ export function CarteleriaMetro() {
               </div>
             )}
 
-            <div className="mt-4 grid grid-cols-2 gap-3 text-sm font-medium text-neutral-700">
-              <label>
-                Flecha
-                <select
-                  value={config.arrow}
-                  onChange={(e) => set({ arrow: e.target.value as CarteleriaArrow })}
-                  className={campo}
-                >
-                  {FLECHAS.map(([id, l]) => (
-                    <option key={id} value={id}>{l}</option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Posición flecha
-                <select
-                  value={config.arrowPosition}
-                  onChange={(e) => set({ arrowPosition: e.target.value as 'left' | 'right' | 'both' })}
-                  className={campo}
-                >
-                  <option value="left">Izquierda</option>
-                  <option value="right">Derecha</option>
-                  <option value="both">Ambos lados</option>
-                </select>
-              </label>
+            <div className="mt-4">
+              <span className="text-sm font-medium text-neutral-700">Flecha</span>
+              <div className="mt-1 flex flex-wrap gap-1.5" role="group" aria-label="Flecha">
+                {FLECHAS.map(([id, l]) => {
+                  const on = config.arrow === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      aria-pressed={on}
+                      aria-label={l}
+                      title={l}
+                      onClick={() => set({ arrow: id })}
+                      className={`flex h-10 min-w-10 cursor-pointer items-center justify-center rounded-md border px-2 text-lg font-bold focus-visible:outline-2 focus-visible:outline-amber-600 ${
+                        on
+                          ? 'border-neutral-900 bg-neutral-900 text-white'
+                          : 'border-neutral-300 bg-white text-neutral-800 hover:bg-neutral-100'
+                      }`}
+                    >
+                      {id === 'none' ? <span className="text-xs">Sin</span> : l.charAt(0)}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
-            <div className="mt-4 grid grid-cols-3 gap-3 text-sm font-medium text-neutral-700">
-              <label>
-                Panel
-                <select value={config.panelTheme}
-                  onChange={(e) => set({ panelTheme: e.target.value as CarteleriaPanelTheme })} className={campo}>
-                  {TEMAS.map(([id, l]) => (<option key={id} value={id}>{l}</option>))}
-                </select>
-              </label>
-              <label>
-                Pared
-                <select value={config.wallStyle}
-                  onChange={(e) => set({ wallStyle: e.target.value as CarteleriaWallStyle })} className={campo}>
-                  {PAREDES.map(([id, l]) => (<option key={id} value={id}>{l}</option>))}
-                </select>
-              </label>
-              <label>
-                Fuente
-                <select value={config.fontStyle ?? 'original'}
-                  onChange={(e) => set({ fontStyle: e.target.value as CarteleriaFontStyle })} className={campo}>
-                  {FUENTES.map(([id, l]) => (<option key={id} value={id}>{l}</option>))}
-                </select>
-              </label>
+            <div className="mt-4">
+              <span className="text-sm font-medium text-neutral-700">Posición de la flecha</span>
+              <div className="mt-1 inline-flex rounded-lg border border-neutral-200 bg-white p-1" role="group" aria-label="Posición de la flecha">
+                {([
+                  ['left', 'Izquierda'],
+                  ['right', 'Derecha'],
+                  ['both', 'Ambos'],
+                ] as ['left' | 'right' | 'both', string][]).map(([id, l]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={config.arrowPosition === id}
+                    onClick={() => set({ arrowPosition: id })}
+                    className={`min-h-[34px] cursor-pointer rounded-md px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-amber-600 ${
+                      config.arrowPosition === id
+                        ? 'bg-neutral-900 text-white'
+                        : 'text-neutral-600 hover:text-neutral-900'
+                    }`}
+                  >
+                    {l}
+                  </button>
+                ))}
+              </div>
             </div>
+
+            <Botones titulo="Panel" valor={config.panelTheme} opciones={TEMAS.map(([id, l]) => [id, l] as [string, string])}
+              onChange={(v) => set({ panelTheme: v as CarteleriaPanelTheme })} />
+            <Botones titulo="Pared" valor={config.wallStyle} opciones={PAREDES.map(([id, l]) => [id, l] as [string, string])}
+              onChange={(v) => set({ wallStyle: v as CarteleriaWallStyle })} />
+            <Botones titulo="Fuente" valor={config.fontStyle ?? 'original'} opciones={FUENTES.map(([id, l]) => [id, l] as [string, string])}
+              onChange={(v) => set({ fontStyle: v as CarteleriaFontStyle })} />
 
             {config.signType === 'via' && (
-              <div className="mt-4 grid grid-cols-2 gap-3 text-sm font-medium text-neutral-700">
+              <>
+              <div className="mt-4 text-sm font-medium text-neutral-700">
                 <label>
                   Número de vía
                   <input type="text" maxLength={3} value={config.viaNumber ?? ''}
                     onChange={(e) => set({ viaNumber: e.target.value })} className={campo} />
                 </label>
-                <label>
-                  Posición vía
-                  <select value={config.viaPosition ?? 'right'}
-                    onChange={(e) => set({ viaPosition: e.target.value as 'left' | 'right' })} className={campo}>
-                    <option value="left">Izquierda</option>
-                    <option value="right">Derecha</option>
-                  </select>
-                </label>
               </div>
+              <Botones titulo="Posición vía" valor={config.viaPosition ?? 'right'}
+                opciones={[['left', 'Izquierda'], ['right', 'Derecha']]}
+                onChange={(v) => set({ viaPosition: v as 'left' | 'right' })} />
+              </>
             )}
 
             <label className="mt-4 block text-sm font-medium text-neutral-700">
@@ -456,6 +499,7 @@ export function CarteleriaMetro() {
               </button>
             )}
           </section>
+          </div>
         </div>
 
         <section aria-label="Plantillas ya hechas">
@@ -499,6 +543,44 @@ export function CarteleriaMetro() {
           {aviso}
         </p>
       )}
+    </div>
+  );
+}
+
+function Botones({
+  titulo,
+  valor,
+  opciones,
+  onChange,
+}: {
+  titulo: string;
+  valor: string;
+  opciones: [string, string][];
+  onChange: (v: string) => void;
+}) {
+  return (
+    <div className="mt-4">
+      <span className="text-sm font-medium text-neutral-700">{titulo}</span>
+      <div className="mt-1 flex flex-wrap gap-1.5" role="group" aria-label={titulo}>
+        {opciones.map(([id, l]) => {
+          const on = valor === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={on}
+              onClick={() => onChange(id)}
+              className={`min-h-[34px] cursor-pointer rounded-md border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-amber-600 ${
+                on
+                  ? 'border-neutral-900 bg-neutral-900 text-white'
+                  : 'border-neutral-300 bg-white text-neutral-800 hover:bg-neutral-100'
+              }`}
+            >
+              {l}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }
