@@ -106,6 +106,8 @@ export function CarteleriaMetro() {
 
   if (!item || !config) return null;
 
+  const redondo = config.signType === 'round';
+
   const set = (patch: Partial<MetrovalenciaCarteleriaConfig>) =>
     setCambios((p) => ({ ...p, [item.id]: { ...(p[item.id] ?? {}), ...patch } }));
 
@@ -258,6 +260,14 @@ export function CarteleriaMetro() {
               </select>
             </label>
 
+            {config.signType === 'round' && (
+              <label className="mt-4 block text-sm font-medium text-neutral-700">
+                Número de vía (escribe aquí: 1, 3, 12…)
+                <input type="text" maxLength={3} value={config.viaNumber ?? ''}
+                  onChange={(e) => set({ viaNumber: e.target.value })} className={campo} />
+              </label>
+            )}
+            {!redondo && (
             <label className="mt-4 block text-sm font-medium text-neutral-700">
               Destino
               <input
@@ -267,8 +277,9 @@ export function CarteleriaMetro() {
                 className={campo}
               />
             </label>
+            )}
             <label className="mt-3 block text-sm font-medium text-neutral-700">
-              Subtítulo
+              {redondo ? 'Texto de arriba (Vía)' : 'Subtítulo'}
               <input
                 type="text"
                 value={config.subtitleText}
@@ -277,6 +288,7 @@ export function CarteleriaMetro() {
               />
             </label>
 
+            {!redondo && (
             <div className="mt-4">
               <span className="text-sm font-medium text-neutral-700">Líneas</span>
               <div className="mt-1 flex flex-wrap gap-1.5">
@@ -296,6 +308,7 @@ export function CarteleriaMetro() {
                 ))}
               </div>
             </div>
+            )}
 
             <Botones
               titulo="Tipo de cartel"
@@ -333,6 +346,7 @@ export function CarteleriaMetro() {
               </div>
             )}
 
+            {!redondo && (<>
             <div className="mt-4">
               <span className="text-sm font-medium text-neutral-700">Flecha</span>
               <div className="mt-1 flex flex-wrap gap-1.5" role="group" aria-label="Flecha">
@@ -390,6 +404,13 @@ export function CarteleriaMetro() {
               onChange={(v) => set({ wallStyle: v as CarteleriaWallStyle })} />
             <Botones titulo="Fuente" valor={config.fontStyle ?? 'original'} opciones={FUENTES.map(([id, l]) => [id, l] as [string, string])}
               onChange={(v) => set({ fontStyle: v as CarteleriaFontStyle })} />
+            </>)}
+
+            {config.signType === 'round' && (
+              <Botones titulo="Color del disco" valor={config.roundColor ?? 'gray'}
+                opciones={[['gray', 'Gris oficial'], ['blue', 'Azul con aro']]}
+                onChange={(v) => set({ roundColor: v as 'gray' | 'blue' })} />
+            )}
 
             {config.signType === 'via' && (
               <>
@@ -406,6 +427,7 @@ export function CarteleriaMetro() {
               </>
             )}
 
+            {!redondo && (<>
             <label className="mt-4 block text-sm font-medium text-neutral-700">
               Etiqueta derecha
               <input type="text" value={config.rightTagText}
@@ -467,6 +489,7 @@ export function CarteleriaMetro() {
                 Con marco
               </label>
             </div>
+            </>)}
 
             <button
               type="button"

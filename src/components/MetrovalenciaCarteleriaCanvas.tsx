@@ -213,6 +213,7 @@ export interface MetrovalenciaCarteleriaConfig {
   pictograms?: CarteleriaSquarePictogramId[];
   viaNumber?: string;
   viaPosition?: 'left' | 'right';
+  roundColor?: 'gray' | 'blue';
   lines: string[];
   customBadgeText: string;
   customBadgeColor: string;
@@ -1127,6 +1128,12 @@ export function drawMetrovalenciaCarteleriaToCanvas(
 ) {
   const signType: CarteleriaSignType = config.signType ?? 'station';
   const dims = getCarteleriaDimensions(config);
+  // Disco azul: solo el círculo, fondo transparente (sin pared ni cuadrado blanco)
+  const soloCirculo =
+    signType === 'round' &&
+    config.roundColor === 'blue' &&
+    !(config.showLogo && !(config.viaNumber ?? '').trim());
+  if (soloCirculo) withFrame = false;
   const padX = withFrame ? (signType === 'round' ? 28 : 42) : 0;
   const padY = withFrame ? (signType === 'round' ? 28 : 36) : 0;
   const plaqueW = dims.width;
@@ -1286,8 +1293,10 @@ export function drawMetrovalenciaCarteleriaToCanvas(
 
   // Special plaque 3: BANDEJA CIRCULAR (Via / Way 1 o [m], FGV Pág. 16 / 24)
   if (signType === 'round') {
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fillRect(padX, padY, plaqueW, plaqueH);
+    if (!soloCirculo) {
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(padX, padY, plaqueW, plaqueH);
+    }
 
     const cx = padX + plaqueW / 2;
     const cy = padY + plaqueH / 2;
@@ -1308,9 +1317,20 @@ export function drawMetrovalenciaCarteleriaToCanvas(
       }
     } else {
       // Official FGV gray circular Via / Way disc (Pág. 16 & 24)
-      ctx.fillStyle = '#9BA2AB';
+      const azul = config.roundColor === 'blue';
+      if (azul) {
+        // Disco azul con aro blanco (cartel de vía real)
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#C9CED6';
+        ctx.lineWidth = Math.max(1, 2 * sr);
+        ctx.stroke();
+      }
+      ctx.fillStyle = azul ? '#8FAED6' : '#9BA2AB';
       ctx.beginPath();
-      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      ctx.arc(cx, cy, azul ? radius * 0.9 : radius, 0, Math.PI * 2);
       ctx.fill();
 
       const num = (config.viaNumber ?? '').trim() || '1';
