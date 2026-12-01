@@ -1,0 +1,13 @@
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+
+# Modelos de Kokoro (pesados, se descargan aparte)
+scripts/kokoro/
+# Config local de Claude
+.claude/

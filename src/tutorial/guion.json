@@ -1,0 +1,1270 @@
+{
+  "voz": "em_alex",
+  "idioma": "es",
+  "velocidad": 1,
+  "tutoriales": [
+    {
+      "id": "general",
+      "titulo": "Cómo funciona MetroLED",
+      "descripcion": "Recorrido rápido por toda la web y cómo descargar tu cartel.",
+      "pasos": [
+        {
+          "id": "bienvenida",
+          "objetivo": "inicio-opciones",
+          "accion": "inicio:si",
+          "frases": [
+            {
+              "id": "p01a",
+              "texto": "¡Hola! Bienvenido a MetroLED."
+            },
+            {
+              "id": "p01b",
+              "texto": "En un minuto te enseño a crear tu propio teleindicador, paso a paso. Empezamos por la pantalla de inicio."
+            }
+          ]
+        },
+        {
+          "id": "elegir-indicador",
+          "objetivo": "inicio-opciones",
+          "accion": "inicio:si",
+          "frases": [
+            {
+              "id": "p01c",
+              "texto": "Mira, aquí tienes que elegir una de estas cuatro opciones: Adif, Renfe, Metrovalencia o Metro de Madrid."
+            },
+            {
+              "id": "p01d",
+              "texto": "Pulsa el logo del indicador que quieras hacer, y entrarás directo a su editor."
+            },
+            {
+              "id": "p01e",
+              "texto": "Yo elijo Metro de Madrid, como ejemplo.",
+              "demo": [
+                {
+                  "tipo": "clic",
+                  "objetivo": "inicio-madrid"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "sistemas",
+          "objetivo": "logo",
+          "accion": "inicio:no;system:madrid",
+          "frases": [
+            {
+              "id": "p02a",
+              "texto": "Esto es el editor. Ya hemos entrado en Metro de Madrid, como ejemplo."
+            },
+            {
+              "id": "p02b",
+              "texto": "Para cambiar de indicador, pulsa el logo de MetroLED: te devuelve a la pantalla de inicio y eliges otro."
+            }
+          ]
+        },
+        {
+          "id": "estilos",
+          "objetivo": "estilos",
+          "accion": "system:madrid",
+          "frases": [
+            {
+              "id": "p03a",
+              "texto": "Algunos sistemas tienen varios estilos."
+            },
+            {
+              "id": "p03b",
+              "texto": "En Metro de Madrid, por ejemplo, puedes elegir el andén de la estación o la pantalla interior del tren."
+            },
+            {
+              "id": "p03c",
+              "texto": "Y el botón Restablecer lo deja todo como al principio."
+            }
+          ]
+        },
+        {
+          "id": "vista-previa",
+          "objetivo": "vista-previa",
+          "accion": "system:madrid",
+          "frases": [
+            {
+              "id": "p04a",
+              "texto": "Esta es la vista previa."
+            },
+            {
+              "id": "p04b",
+              "texto": "Aquí ves tu teleindicador en tiempo real, con sus animaciones y parpadeos."
+            }
+          ]
+        },
+        {
+          "id": "controles",
+          "objetivo": "controles",
+          "accion": "system:madrid",
+          "frases": [
+            {
+              "id": "p05a",
+              "texto": "Debajo tienes las acciones rápidas."
+            },
+            {
+              "id": "p05b",
+              "texto": "Puedes copiar la imagen, verla en vídeo o abrirla a pantalla completa."
+            }
+          ]
+        },
+        {
+          "id": "editor",
+          "objetivo": "editor",
+          "accion": "system:madrid",
+          "frases": [
+            {
+              "id": "p06a",
+              "texto": "En este panel cambias el contenido del cartel."
+            },
+            {
+              "id": "p06b",
+              "texto": "Escribe los destinos, las horas, las vías y los avisos, y el cartel se actualiza al momento."
+            },
+            {
+              "id": "p06c",
+              "texto": "Si tienes prisa, usa los ejemplos para cargar un cartel completo con un solo clic."
+            }
+          ]
+        },
+        {
+          "id": "modos-led",
+          "objetivo": "estilos",
+          "accion": "system:led",
+          "frases": [
+            {
+              "id": "p07a",
+              "texto": "En Metrovalencia tren hay tres modos."
+            },
+            {
+              "id": "p07b",
+              "texto": "Un cartel sencillo, un vídeo con varias pantallas seguidas, o muchos carteles a la vez en un archivo ZIP."
+            }
+          ]
+        },
+        {
+          "id": "descargar",
+          "objetivo": "descargar",
+          "accion": "system:madrid",
+          "frases": [
+            {
+              "id": "p08a",
+              "texto": "Cuando tu teleindicador esté listo, pulsa este botón para descargarlo."
+            },
+            {
+              "id": "p08b",
+              "texto": "Según el tipo, lo guardas como imagen PNG o como vídeo MP4."
+            }
+          ]
+        },
+        {
+          "id": "final",
+          "objetivo": "tutorial",
+          "accion": "restore",
+          "frases": [
+            {
+              "id": "p09a",
+              "texto": "Y si quieres volver a ver esta guía, pulsa el botón Tutorial."
+            },
+            {
+              "id": "p09b",
+              "texto": "¡Ya está! Ahora te toca a ti crear tu teleindicador."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "adif-clasico",
+      "titulo": "Adif · pantalla amarilla",
+      "descripcion": "Panel clásico de salidas y llegadas con letras amarillas.",
+      "pasos": [
+        {
+          "id": "intro",
+          "objetivo": "estilos",
+          "accion": "system:adif;adifStyle:classic",
+          "frases": [
+            {
+              "id": "ac01a",
+              "texto": "Vamos a configurar el panel amarillo clásico de Adif."
+            },
+            {
+              "id": "ac01b",
+              "texto": "Primero eliges Adif en la pantalla de inicio y, en los estilos, la pantalla clásica."
+            }
+          ]
+        },
+        {
+          "id": "ejemplos",
+          "objetivo": "adifc-ejemplos",
+          "accion": "system:adif;adifStyle:classic",
+          "frases": [
+            {
+              "id": "ac02a",
+              "texto": "Con los ejemplos cargas un panel completo de golpe."
+            },
+            {
+              "id": "ac02b",
+              "texto": "Es la forma más rápida de empezar y luego cambiar solo lo que quieras."
+            }
+          ]
+        },
+        {
+          "id": "cabecera",
+          "objetivo": "adifc-cabecera",
+          "accion": "system:adif;adifStyle:classic",
+          "frases": [
+            {
+              "id": "ac03a",
+              "texto": "Aquí eliges si el panel muestra salidas o llegadas."
+            },
+            {
+              "id": "ac03b",
+              "texto": "Y pones la hora del reloj que sale arriba del cartel."
+            }
+          ]
+        },
+        {
+          "id": "trenes",
+          "objetivo": "adifc-trenes",
+          "accion": "system:adif;adifStyle:classic",
+          "frases": [
+            {
+              "id": "ac04a",
+              "texto": "Cada fila es un tren. Puedes poner hasta ocho."
+            },
+            {
+              "id": "ac04b",
+              "texto": "En cada uno escribes la hora, el destino, el tipo de tren y el operador, la vía y las observaciones."
+            },
+            {
+              "id": "ac04c",
+              "texto": "Con los botones de cada fila puedes moverla o borrarla."
+            }
+          ]
+        },
+        {
+          "id": "vista",
+          "objetivo": "vista-previa",
+          "accion": "system:adif;adifStyle:classic",
+          "frases": [
+            {
+              "id": "ac05a",
+              "texto": "Todo lo que cambias aparece al momento en la vista previa."
+            }
+          ]
+        },
+        {
+          "id": "descargar",
+          "objetivo": "descargar",
+          "accion": "system:adif;adifStyle:classic",
+          "frases": [
+            {
+              "id": "ac06a",
+              "texto": "Cuando esté listo, descárgalo con este botón."
+            }
+          ]
+        },
+        {
+          "id": "final",
+          "objetivo": "tutorial",
+          "accion": "restore",
+          "frases": [
+            {
+              "id": "ac07a",
+              "texto": "¡Listo! Ya sabes configurar el panel amarillo de Adif."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "adif-av",
+      "titulo": "Adif · Alta Velocidad",
+      "descripcion": "Panel moderno de estaciones de alta velocidad, bilingüe.",
+      "pasos": [
+        {
+          "id": "intro",
+          "objetivo": "estilos",
+          "accion": "system:adif;adifStyle:modern",
+          "frases": [
+            {
+              "id": "av01a",
+              "texto": "Ahora vamos con el panel moderno de Alta Velocidad de Adif."
+            },
+            {
+              "id": "av01b",
+              "texto": "Lo eliges en Adif, con el estilo Alta Velocidad."
+            }
+          ]
+        },
+        {
+          "id": "ejemplos",
+          "objetivo": "adifav-ejemplos",
+          "accion": "system:adif;adifStyle:modern",
+          "frases": [
+            {
+              "id": "av02a",
+              "texto": "Los ejemplos rellenan el panel con trenes de verdad para que empieces rápido."
+            }
+          ]
+        },
+        {
+          "id": "cabecera",
+          "objetivo": "adifav-cabecera",
+          "accion": "system:adif;adifStyle:modern",
+          "frases": [
+            {
+              "id": "av03a",
+              "texto": "Aquí eliges si es un panel de salidas o de llegadas."
+            },
+            {
+              "id": "av03b",
+              "texto": "Y los idiomas: catalán, español e inglés, o solo español e inglés."
+            }
+          ]
+        },
+        {
+          "id": "reloj",
+          "objetivo": "adifav-reloj",
+          "accion": "system:adif;adifStyle:modern",
+          "frases": [
+            {
+              "id": "av04a",
+              "texto": "En esta parte pones la hora del reloj y añades trenes nuevos."
+            }
+          ]
+        },
+        {
+          "id": "trenes",
+          "objetivo": "adifav-trenes",
+          "accion": "system:adif;adifStyle:modern",
+          "frases": [
+            {
+              "id": "av05a",
+              "texto": "Cada fila es un tren: hora, destino, operador, número, vía y observaciones."
+            },
+            {
+              "id": "av05b",
+              "texto": "Truco: si en el número usas una barra, el panel muestra dos trenes en la misma línea."
+            }
+          ]
+        },
+        {
+          "id": "descargar",
+          "objetivo": "descargar",
+          "accion": "system:adif;adifStyle:modern",
+          "frases": [
+            {
+              "id": "av06a",
+              "texto": "Revisa la vista previa y descárgalo con este botón."
+            }
+          ]
+        },
+        {
+          "id": "final",
+          "objetivo": "tutorial",
+          "accion": "restore",
+          "frases": [
+            {
+              "id": "av07a",
+              "texto": "¡Hecho! Ya sabes configurar el panel de Alta Velocidad."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "atocha",
+      "titulo": "Atocha Cercanías · andén",
+      "descripcion": "Indicador de andén con destino en verde y mensajes en ámbar.",
+      "pasos": [
+        {
+          "id": "intro",
+          "objetivo": "logo",
+          "accion": "system:atocha",
+          "frases": [
+            {
+              "id": "at01a",
+              "texto": "Vamos a configurar el indicador de andén de Atocha Cercanías."
+            },
+            {
+              "id": "at01b",
+              "texto": "Lo eliges en la pantalla de inicio, dentro de Renfe, en la pestaña Andén Atocha."
+            }
+          ]
+        },
+        {
+          "id": "ejemplos",
+          "objetivo": "atocha-ejemplos",
+          "accion": "system:atocha",
+          "frases": [
+            {
+              "id": "at02a",
+              "texto": "Con los ejemplos cargas un andén ya preparado."
+            }
+          ]
+        },
+        {
+          "id": "izquierda",
+          "objetivo": "atocha-izquierda",
+          "accion": "system:atocha",
+          "frases": [
+            {
+              "id": "at03a",
+              "texto": "Aquí cambias la cabecera de arriba, la etiqueta y el número de la vía."
+            },
+            {
+              "id": "at03b",
+              "texto": "Y los dos títulos de la derecha del cartel."
+            }
+          ]
+        },
+        {
+          "id": "verde",
+          "objetivo": "atocha-verde",
+          "accion": "system:atocha",
+          "frases": [
+            {
+              "id": "at04a",
+              "texto": "Esta es la fila verde: el destino principal y los minutos que faltan para el tren."
+            }
+          ]
+        },
+        {
+          "id": "ambar",
+          "objetivo": "atocha-ambar",
+          "accion": "system:atocha",
+          "frases": [
+            {
+              "id": "at05a",
+              "texto": "Y este es el LED ámbar de dos líneas."
+            },
+            {
+              "id": "at05b",
+              "texto": "La primera es una cabecera fija y la segunda muestra las paradas o un aviso."
+            },
+            {
+              "id": "at05c",
+              "texto": "Puedes hacer que el texto se mueva o quede fijo, y elegir la velocidad."
+            }
+          ]
+        },
+        {
+          "id": "descargar",
+          "objetivo": "descargar",
+          "accion": "system:atocha",
+          "frases": [
+            {
+              "id": "at06a",
+              "texto": "Cuando te guste, descárgalo con este botón."
+            }
+          ]
+        },
+        {
+          "id": "final",
+          "objetivo": "tutorial",
+          "accion": "restore",
+          "frases": [
+            {
+              "id": "at07a",
+              "texto": "¡Perfecto! Ya sabes configurar el andén de Atocha."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "renfe",
+      "titulo": "Renfe Media Distancia · tren",
+      "descripcion": "Pantalla interior del tren con próxima parada, destino y avisos.",
+      "pasos": [
+        {
+          "id": "intro",
+          "objetivo": "logo",
+          "accion": "system:renfe",
+          "frases": [
+            {
+              "id": "rf01a",
+              "texto": "Vamos con la pantalla interior de los trenes de Renfe Media Distancia."
+            },
+            {
+              "id": "rf01b",
+              "texto": "La eliges en la pantalla de inicio, en Renfe."
+            }
+          ]
+        },
+        {
+          "id": "ejemplos",
+          "objetivo": "renfe-ejemplos",
+          "accion": "system:renfe",
+          "frases": [
+            {
+              "id": "rf02a",
+              "texto": "Los ejemplos cargan una pantalla completa en un clic."
+            }
+          ]
+        },
+        {
+          "id": "central",
+          "objetivo": "renfe-central",
+          "accion": "system:renfe",
+          "frases": [
+            {
+              "id": "rf03a",
+              "texto": "Aquí eliges qué sale en la pantalla central: próxima parada, en estación, velocidad o texto libre."
+            },
+            {
+              "id": "rf03b",
+              "texto": "Con rotar, las pantallas van cambiando solas, y tú decides el orden del ciclo."
+            },
+            {
+              "id": "rf03c",
+              "texto": "Debajo escribes la estación, el texto destacado, la velocidad y los títulos."
+            }
+          ]
+        },
+        {
+          "id": "destino",
+          "objetivo": "renfe-destino",
+          "accion": "system:renfe",
+          "frases": [
+            {
+              "id": "rf04a",
+              "texto": "En la parte de abajo pones el destino del tren y el número de coche."
+            },
+            {
+              "id": "rf04b",
+              "texto": "Y eliges catalán y español, o solo español."
+            }
+          ]
+        },
+        {
+          "id": "derecha",
+          "objetivo": "renfe-derecha",
+          "accion": "system:renfe",
+          "frases": [
+            {
+              "id": "rf05a",
+              "texto": "En la columna derecha cambias la temperatura, la hora y el subtítulo junto al logo."
+            }
+          ]
+        },
+        {
+          "id": "aviso",
+          "objetivo": "renfe-aviso",
+          "accion": "system:renfe",
+          "frases": [
+            {
+              "id": "rf06a",
+              "texto": "Y aquí el aviso que pasa por abajo: puede moverse hacia la izquierda o quedarse fijo."
+            }
+          ]
+        },
+        {
+          "id": "descargar",
+          "objetivo": "descargar",
+          "accion": "system:renfe",
+          "frases": [
+            {
+              "id": "rf07a",
+              "texto": "Al terminar, descárgalo con este botón."
+            }
+          ]
+        },
+        {
+          "id": "final",
+          "objetivo": "tutorial",
+          "accion": "restore",
+          "frases": [
+            {
+              "id": "rf08a",
+              "texto": "¡Genial! Ya sabes configurar la pantalla de Renfe."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "madrid-anden",
+      "titulo": "Metro de Madrid · andén",
+      "descripcion": "Teleindicador tricolor con cuenta atrás y tren entrando.",
+      "pasos": [
+        {
+          "id": "intro",
+          "objetivo": "estilos",
+          "accion": "system:madrid;madridStyle:station",
+          "frases": [
+            {
+              "id": "md01a",
+              "texto": "Vamos a configurar el teleindicador tricolor del andén de Metro de Madrid."
+            },
+            {
+              "id": "md01b",
+              "texto": "Elige Metro de Madrid y el estilo andén."
+            }
+          ]
+        },
+        {
+          "id": "modo",
+          "objetivo": "anden-modo",
+          "accion": "system:madrid;madridStyle:station",
+          "frases": [
+            {
+              "id": "md02a",
+              "texto": "Aquí eliges qué pantalla se ve: la cuenta atrás, el tren entrando, o las dos en ciclo."
+            },
+            {
+              "id": "md02b",
+              "texto": "Si usas el ciclo, también decides cuál va primero."
+            }
+          ]
+        },
+        {
+          "id": "cuenta",
+          "objetivo": "anden-cuenta",
+          "accion": "system:madrid;madridStyle:station",
+          "frases": [
+            {
+              "id": "md03a",
+              "texto": "En la cuenta atrás pones cuánto dura y las dos líneas verdes."
+            },
+            {
+              "id": "md03b",
+              "texto": "En medio va el destino grande, y puedes elegir su color."
+            }
+          ]
+        },
+        {
+          "id": "entrando",
+          "objetivo": "anden-entrando",
+          "accion": "system:madrid;madridStyle:station",
+          "frases": [
+            {
+              "id": "md04a",
+              "texto": "En tren entrando cambias la línea verde de arriba y las dos líneas ámbar del centro."
+            },
+            {
+              "id": "md04b",
+              "texto": "Abajo va el aviso en LED rojo."
+            }
+          ]
+        },
+        {
+          "id": "descargar",
+          "objetivo": "descargar",
+          "accion": "system:madrid;madridStyle:station",
+          "frases": [
+            {
+              "id": "md05a",
+              "texto": "Mira el resultado en la vista previa y descárgalo con este botón."
+            }
+          ]
+        },
+        {
+          "id": "final",
+          "objetivo": "tutorial",
+          "accion": "restore",
+          "frases": [
+            {
+              "id": "md06a",
+              "texto": "¡Listo! Ya sabes configurar el andén de Metro de Madrid."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "madrid-lcd",
+      "titulo": "Metro de Madrid · pantalla del tren",
+      "descripcion": "Pantalla LCD interior con recorrido, flecha y reloj.",
+      "pasos": [
+        {
+          "id": "intro",
+          "objetivo": "estilos",
+          "accion": "system:madrid;madridStyle:lcd",
+          "frases": [
+            {
+              "id": "ml01a",
+              "texto": "Ahora la pantalla interior de los trenes de Metro de Madrid."
+            },
+            {
+              "id": "ml01b",
+              "texto": "Elige Metro de Madrid y el estilo pantalla del tren."
+            }
+          ]
+        },
+        {
+          "id": "ejemplos",
+          "objetivo": "lcd-ejemplos",
+          "accion": "system:madrid;madridStyle:lcd",
+          "frases": [
+            {
+              "id": "ml02a",
+              "texto": "Con los ejemplos cargas un recorrido con sus estaciones."
+            }
+          ]
+        },
+        {
+          "id": "estaciones",
+          "objetivo": "lcd-estaciones",
+          "accion": "system:madrid;madridStyle:lcd",
+          "frases": [
+            {
+              "id": "ml03a",
+              "texto": "Aquí escribes las tres estaciones del recorrido."
+            },
+            {
+              "id": "ml03b",
+              "texto": "Y marcas cuál es la parada activa, la que se ilumina."
+            }
+          ]
+        },
+        {
+          "id": "derecha",
+          "objetivo": "lcd-derecha",
+          "accion": "system:madrid;madridStyle:lcd",
+          "frases": [
+            {
+              "id": "ml04a",
+              "texto": "En esta columna eliges el sentido de la flecha, el reloj de arriba y el texto del rombo."
+            }
+          ]
+        },
+        {
+          "id": "banner",
+          "objetivo": "lcd-banner",
+          "accion": "system:madrid;madridStyle:lcd",
+          "frases": [
+            {
+              "id": "ml05a",
+              "texto": "Y abajo, el texto de la franja azul, que puede moverse o quedarse fijo."
+            }
+          ]
+        },
+        {
+          "id": "descargar",
+          "objetivo": "descargar",
+          "accion": "system:madrid;madridStyle:lcd",
+          "frases": [
+            {
+              "id": "ml06a",
+              "texto": "Cuando esté listo, descárgalo con este botón."
+            }
+          ]
+        },
+        {
+          "id": "final",
+          "objetivo": "tutorial",
+          "accion": "restore",
+          "frases": [
+            {
+              "id": "ml07a",
+              "texto": "¡Hecho! Ya sabes configurar la pantalla del tren de Metro de Madrid."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "metrovalencia",
+      "titulo": "Metrovalencia · estación",
+      "descripcion": "Cada control explicado, más un ejemplo en vivo: un tren que llega en 1 minuto y luego entra en la estación.",
+      "pasos": [
+        {
+          "id": "intro",
+          "objetivo": "logo",
+          "accion": "system:valencia",
+          "frases": [
+            {
+              "id": "mv01",
+              "texto": "Vamos a configurar el teleindicador de estación de Metrovalencia."
+            },
+            {
+              "id": "mv02",
+              "texto": "Lo eliges en la pantalla de inicio, en Metrovalencia. Te enseño cada control, uno a uno."
+            }
+          ]
+        },
+        {
+          "id": "vista",
+          "objetivo": "vista-previa",
+          "accion": "system:valencia",
+          "frases": [
+            {
+              "id": "mv03",
+              "texto": "Esta es la vista previa. Todo lo que cambies se ve aquí al momento."
+            }
+          ]
+        },
+        {
+          "id": "ejemplos",
+          "objetivo": "mv-ejemplos",
+          "accion": "system:valencia",
+          "frases": [
+            {
+              "id": "mv04",
+              "texto": "Aquí tienes ejemplos ya hechos. Con un clic cargas una pantalla completa para empezar."
+            }
+          ]
+        },
+        {
+          "id": "cabecera",
+          "objetivo": "mv-cabecera",
+          "accion": "system:valencia",
+          "frases": [
+            {
+              "id": "mv05",
+              "texto": "Esta es la parte de arriba de la pantalla: el reloj, el título y el bloque del tiempo."
+            }
+          ]
+        },
+        {
+          "id": "hora-actual",
+          "objetivo": "mv-hora-actual",
+          "accion": "system:valencia",
+          "frases": [
+            {
+              "id": "mv06",
+              "texto": "Esta casilla es Hora actual. Si está marcada, el reloj muestra la hora real y avanza solo."
+            },
+            {
+              "id": "mv07",
+              "texto": "Si la desmarcas, el reloj se para y puedes escribir la hora que quieras."
+            }
+          ]
+        },
+        {
+          "id": "parpadeo",
+          "objetivo": "mv-parpadeo",
+          "accion": "system:valencia",
+          "frases": [
+            {
+              "id": "mv08",
+              "texto": "Esta otra hace parpadear los dos puntos del reloj, como en las pantallas reales."
+            }
+          ]
+        },
+        {
+          "id": "reloj",
+          "objetivo": "mv-reloj",
+          "accion": "system:valencia",
+          "frases": [
+            {
+              "id": "mv09",
+              "texto": "Este es el reloj superior. Solo se puede escribir cuando Hora actual está desmarcada."
+            },
+            {
+              "id": "mv10",
+              "texto": "Escribe la hora con este formato: dieciocho, dos puntos, veintisiete."
+            }
+          ]
+        },
+        {
+          "id": "titulo",
+          "objetivo": "mv-titulo",
+          "accion": "system:valencia",
+          "frases": [
+            {
+              "id": "mv11",
+              "texto": "El título sobre destino es el texto pequeño que aparece encima de los destinos."
+            }
+          ]
+        },
+        {
+          "id": "bloque",
+          "objetivo": "mv-bloque",
+          "accion": "system:valencia",
+          "frases": [
+            {
+              "id": "mv12",
+              "texto": "El bloque de tiempo es la columna de los minutos. Puede ir a la izquierda o a la derecha."
+            },
+            {
+              "id": "mv13",
+              "texto": "Mira: lo pongo a la derecha, como en la foto de la estación.",
+              "demo": [
+                {
+                  "tipo": "clic",
+                  "objetivo": "mv-bloque-der"
+                }
+              ]
+            },
+            {
+              "id": "mv14",
+              "texto": "Y ahora lo vuelvo a poner a la izquierda.",
+              "demo": [
+                {
+                  "tipo": "clic",
+                  "objetivo": "mv-bloque-izq"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "tren",
+          "objetivo": "mv-tren-0",
+          "accion": "system:valencia",
+          "frases": [
+            {
+              "id": "mv15",
+              "texto": "Aquí van los trenes. El primero se ve arriba y el segundo abajo."
+            }
+          ]
+        },
+        {
+          "id": "linea",
+          "objetivo": "mv-linea-0",
+          "accion": "system:valencia",
+          "frases": [
+            {
+              "id": "mv16",
+              "texto": "En Línea pones el número de la línea, por ejemplo el tres."
+            }
+          ]
+        },
+        {
+          "id": "destino",
+          "objetivo": "mv-destino-0",
+          "accion": "system:valencia",
+          "frases": [
+            {
+              "id": "mv17",
+              "texto": "En Destinación, el destino del tren."
+            }
+          ]
+        },
+        {
+          "id": "minutos",
+          "objetivo": "mv-min-0",
+          "accion": "system:valencia",
+          "frases": [
+            {
+              "id": "mv18",
+              "texto": "En Min o Hora pones cuánto falta: por ejemplo, un min. También puedes poner una hora."
+            }
+          ]
+        },
+        {
+          "id": "llegando",
+          "objetivo": "mv-llegando-0",
+          "accion": "system:valencia",
+          "frases": [
+            {
+              "id": "mv19",
+              "texto": "Y esta casilla es Llegando. Al marcarla, el minuto y el bloque de línea y destino parpadean."
+            },
+            {
+              "id": "mv20",
+              "texto": "Se usa cuando el tren ya está entrando en la estación."
+            }
+          ]
+        },
+        {
+          "id": "aviso-modo",
+          "objetivo": "mv-aviso-modo",
+          "accion": "system:valencia",
+          "frases": [
+            {
+              "id": "mv21",
+              "texto": "Abajo está la franja de LED rojo. Puede estar fija o en movimiento."
+            },
+            {
+              "id": "mv22",
+              "texto": "Si la pones en movimiento, aparece una barra para elegir la velocidad."
+            }
+          ]
+        },
+        {
+          "id": "aviso-texto",
+          "objetivo": "mv-aviso-texto",
+          "accion": "system:valencia",
+          "frases": [
+            {
+              "id": "mv23",
+              "texto": "Aquí escribes el aviso que sale en esa franja."
+            }
+          ]
+        },
+        {
+          "id": "pie",
+          "objetivo": "mv-pie",
+          "accion": "system:valencia",
+          "frases": [
+            {
+              "id": "mv24",
+              "texto": "Este es el texto inferior del operador, la última línea de la pantalla."
+            }
+          ]
+        },
+        {
+          "id": "fgv",
+          "objetivo": "mv-fgv",
+          "accion": "system:valencia",
+          "frases": [
+            {
+              "id": "mv25",
+              "texto": "Y con esta casilla muestras u ocultas el icono de FGV."
+            }
+          ]
+        },
+        {
+          "id": "ej-intro",
+          "objetivo": "mv-cabecera",
+          "accion": "system:valencia",
+          "frases": [
+            {
+              "id": "mv26",
+              "texto": "Ahora vamos a hacer un ejemplo: un tren que llega en un minuto y después entra en la estación."
+            },
+            {
+              "id": "mv27",
+              "texto": "Primero desmarco Hora actual para poder escribir la hora.",
+              "demo": [
+                {
+                  "tipo": "desmarcar",
+                  "objetivo": "mv-hora-actual"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ej-reloj",
+          "objetivo": "mv-reloj",
+          "accion": "system:valencia",
+          "frases": [
+            {
+              "id": "mv28",
+              "texto": "Y escribo la hora: dieciocho veintisiete.",
+              "demo": [
+                {
+                  "tipo": "escribir",
+                  "objetivo": "mv-reloj",
+                  "texto": "18:27"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ej-tren",
+          "objetivo": "mv-tren-0",
+          "accion": "system:valencia",
+          "frases": [
+            {
+              "id": "mv29",
+              "texto": "Ahora el primer tren: línea tres, con destino Aeroport.",
+              "demo": [
+                {
+                  "tipo": "escribir",
+                  "objetivo": "mv-linea-0",
+                  "texto": "3"
+                },
+                {
+                  "tipo": "escribir",
+                  "objetivo": "mv-destino-0",
+                  "texto": "AEROPORT"
+                }
+              ]
+            },
+            {
+              "id": "mv30",
+              "texto": "Llega en un minuto, así que escribo un min. Y Llegando, desmarcado.",
+              "demo": [
+                {
+                  "tipo": "escribir",
+                  "objetivo": "mv-min-0",
+                  "texto": "1 min"
+                },
+                {
+                  "tipo": "desmarcar",
+                  "objetivo": "mv-llegando-0"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ej-ver1",
+          "objetivo": "vista-previa",
+          "accion": "system:valencia",
+          "frases": [
+            {
+              "id": "mv31",
+              "texto": "Mira la pantalla: línea tres, Aeroport, en un minuto."
+            }
+          ]
+        },
+        {
+          "id": "ej-llega",
+          "objetivo": "mv-tren-0",
+          "accion": "system:valencia",
+          "frases": [
+            {
+              "id": "mv32",
+              "texto": "Ha pasado el minuto y el tren ya llega. Cambio a cero min y marco Llegando.",
+              "demo": [
+                {
+                  "tipo": "escribir",
+                  "objetivo": "mv-min-0",
+                  "texto": "0 min"
+                },
+                {
+                  "tipo": "marcar",
+                  "objetivo": "mv-llegando-0"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ej-ver2",
+          "objetivo": "vista-previa",
+          "accion": "system:valencia",
+          "frases": [
+            {
+              "id": "mv33",
+              "texto": "Y ahora parpadea: el tren está entrando en la estación."
+            },
+            {
+              "id": "mv34",
+              "texto": "Así se hace. Cuando el tren se vaya, pones el siguiente."
+            }
+          ]
+        },
+        {
+          "id": "descargar",
+          "objetivo": "descargar",
+          "accion": "system:valencia",
+          "frases": [
+            {
+              "id": "mv35",
+              "texto": "Cuando te guste, descárgalo con este botón."
+            }
+          ]
+        },
+        {
+          "id": "final",
+          "objetivo": "tutorial",
+          "accion": "restore",
+          "frases": [
+            {
+              "id": "mv36",
+              "texto": "¡Perfecto! Dejo todo como estaba. Ya sabes configurar Metrovalencia."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "metrovalencia-tren",
+      "titulo": "Metrovalencia · cartel LED del tren",
+      "descripcion": "Cartel sencillo, vídeo por pantallas o muchos carteles en ZIP.",
+      "pasos": [
+        {
+          "id": "intro",
+          "objetivo": "estilos",
+          "accion": "system:led;mode:simple",
+          "frases": [
+            {
+              "id": "lt01a",
+              "texto": "Por último, el cartel LED de los trenes de Metrovalencia."
+            },
+            {
+              "id": "lt01b",
+              "texto": "Tiene tres modos: cartel sencillo, vídeo por pantallas y varios a la vez."
+            }
+          ]
+        },
+        {
+          "id": "sencillo",
+          "objetivo": "led-sencillo",
+          "accion": "system:led;mode:simple",
+          "frases": [
+            {
+              "id": "lt02a",
+              "texto": "En el cartel sencillo escribes los textos y eliges si lleva flechas o no."
+            },
+            {
+              "id": "lt02b",
+              "texto": "Debajo tienes ejemplos listos para usar."
+            }
+          ]
+        },
+        {
+          "id": "video",
+          "objetivo": "led-video",
+          "accion": "system:led;mode:video",
+          "frases": [
+            {
+              "id": "lt03a",
+              "texto": "En el modo vídeo creas varias pantallas que salen una detrás de otra."
+            },
+            {
+              "id": "lt03b",
+              "texto": "Puedes añadir pantallas, pausas apagadas y cambiar el orden."
+            }
+          ]
+        },
+        {
+          "id": "zip",
+          "objetivo": "led-zip",
+          "accion": "system:led;mode:batch",
+          "frases": [
+            {
+              "id": "lt04a",
+              "texto": "En varios a la vez pegas muchos nombres, uno por línea."
+            },
+            {
+              "id": "lt04b",
+              "texto": "Y descargas todos los carteles juntos en un archivo ZIP."
+            }
+          ]
+        },
+        {
+          "id": "hardware",
+          "objetivo": "led-hardware",
+          "accion": "system:led;mode:simple;hardware:abrir",
+          "frases": [
+            {
+              "id": "lt05a",
+              "texto": "En las opciones del panel eliges el color de los LEDs y el ancho."
+            },
+            {
+              "id": "lt05b",
+              "texto": "Y también la dirección y la posición de las flechas."
+            }
+          ]
+        },
+        {
+          "id": "descargar",
+          "objetivo": "descargar",
+          "accion": "system:led;mode:simple;hardware:cerrar",
+          "frases": [
+            {
+              "id": "lt06a",
+              "texto": "Cuando lo tengas, descárgalo con este botón."
+            }
+          ]
+        },
+        {
+          "id": "final",
+          "objetivo": "tutorial",
+          "accion": "restore",
+          "frases": [
+            {
+              "id": "lt07a",
+              "texto": "¡Ya está! Ya sabes configurar todos los teleindicadores."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

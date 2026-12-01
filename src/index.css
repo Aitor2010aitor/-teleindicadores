@@ -1,0 +1,101 @@
+@import "tailwindcss";
+
+/* Tutorial guiado: anillo que late alrededor del elemento enfocado */
+@keyframes tutorial-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.55); }
+  50% { box-shadow: 0 0 0 10px rgba(251, 191, 36, 0); }
+}
+
+.tutorial-pulse {
+  animation: tutorial-pulse 1.8s ease-in-out infinite;
+}
+
+/* Onda del cursor de los ejemplos en vivo al hacer "clic" */
+@keyframes tutorial-click {
+  from { transform: scale(0.3); opacity: 0.9; }
+  to { transform: scale(1.7); opacity: 0; }
+}
+
+.tutorial-click {
+  animation: tutorial-click 600ms ease-out forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tutorial-pulse { animation: none; }
+  .tutorial-click { animation-duration: 1ms; }
+}
+
+@layer base {
+  :root {
+    font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    color-scheme: light;
+  }
+
+  body {
+    background-color: #f3f4f6;
+    color: #111827;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  .font-mono-tabular {
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Modo oscuro: se invierte la escala de grises y el blanco de Tailwind */
+html.dark {
+  color-scheme: dark;
+  --color-white: #171717;
+  --color-neutral-50: #1c1c1c;
+  --color-neutral-100: #262626;
+  --color-neutral-200: #333333;
+  --color-neutral-300: #404040;
+  --color-neutral-400: #737373;
+  --color-neutral-500: #a3a3a3;
+  --color-neutral-600: #b8b8b8;
+  --color-neutral-700: #d4d4d4;
+  --color-neutral-800: #e5e5e5;
+  --color-neutral-900: #f5f5f5;
+  --color-neutral-950: #fafafa;
+}
+
+html.dark body,
+html.dark [data-tour-root],
+html.dark [data-fondo] {
+  background-color: #0a0a0a;
+  color: #f5f5f5;
+}
+
+/* Zonas que conservan los colores originales (pantallas oscuras, tutorial) */
+html.dark .tema-fijo {
+  --color-white: #ffffff;
+  --color-neutral-50: #fafafa;
+  --color-neutral-100: #f5f5f5;
+  --color-neutral-200: #e5e5e5;
+  --color-neutral-300: #d4d4d4;
+  --color-neutral-400: #a3a3a3;
+  --color-neutral-500: #737373;
+  --color-neutral-600: #525252;
+  --color-neutral-700: #404040;
+  --color-neutral-800: #262626;
+  --color-neutral-900: #171717;
+  --color-neutral-950: #0a0a0a;
+  color-scheme: light;
+}
+
+/* Créditos que suben como en los créditos de una película */
+@keyframes creditos-roll {
+  from { transform: translateY(0); }
+  to { transform: translateY(-100%); }
+}
+
+.creditos-roll {
+  animation: creditos-roll 12s linear forwards;
+  padding-top: 2rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .creditos-roll { animation: none; position: static; padding-top: 4rem; overflow-y: auto; }
+}

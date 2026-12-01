@@ -1,4 +1,5 @@
-# Publica la página estática en GitHub Pages cada vez que se sube algo a main.
+# Publica la web en GitHub Pages cada vez que se sube algo a main.
+# Dirección: https://aitor2010aitor.github.io/-teleindicadores/
 name: Publicar en GitHub Pages
 
 on:
@@ -16,16 +17,32 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Instalar dependencias
+        run: npm install --legacy-peer-deps --no-package-lock
+
+      - name: Construir la web
+        # La web vive en la subcarpeta /<nombre-del-repo>/
+        run: npx vite build --base=/${{ github.event.repository.name }}/
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
   deploy:
+    needs: build
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-      - run: mkdir site && cp index.html site/
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: site
       - id: deployment
         uses: actions/deploy-pages@v4

@@ -1,22 +1,28 @@
 <!doctype html>
 <html lang="es">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Web en pausa</title>
-  <style>
-    html,body{height:100%;margin:0}
-    body{display:flex;align-items:center;justify-content:center;background:#0b0b0c;color:#f2f2f2;font-family:system-ui,Segoe UI,Arial,sans-serif;padding:24px;box-sizing:border-box;text-align:center}
-    main{max-width:520px}
-    h1{font-size:1.6rem;margin:0 0 12px}
-    p{color:#b5b5ba;line-height:1.5;margin:0 0 10px}
-  </style>
-</head>
-<body>
-  <main>
-    <h1>Web en pausa</h1>
-    <p>No voy a retomar la web hasta que me desmuten en el server. Lo siento.</p>
-    <p>Cualquier cosa, escribidme por MD: lo que la gente quiera hacer de indicadores.</p>
-  </main>
-</body>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/png" href="%BASE_URL%favicon.png" />
+    <title>MetroLED — Generador de Indicadores de Metro</title>
+    <meta name="description" content="Crea indicadores LED de matriz de puntos estilo metro con texto personalizado y flechas de dirección configurables." />
+    <meta property="og:title" content="MetroLED — Generador de Indicadores de Metro" />
+    <meta property="og:description" content="Crea indicadores LED de matriz de puntos estilo metro con texto personalizado y flechas de dirección configurables." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Arimo:wght@700&family=Inter:wght@700;800&family=JetBrains+Mono:wght@400;500&family=Open+Sans:wght@700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div role="note" style="background:#F5C400;color:#111;font:600 14px/1.4 system-ui,Segoe UI,Arial,sans-serif;text-align:center;padding:10px 16px">
+      Aviso: si me vuelven a mutear en el server, volveré a quitar toda la web y todo el código.
+    </div>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
 </html>
+
