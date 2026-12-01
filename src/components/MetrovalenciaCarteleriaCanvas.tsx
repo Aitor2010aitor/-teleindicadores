@@ -55,7 +55,10 @@ export type CarteleriaSquarePictogramId =
   | 'elevator'
   | 'hearing'
   | 'exit-door'
-  | 'camera';
+  | 'camera'
+  | 'door-signal'
+  | 'tram-gap'
+  | 'person-ring';
 
 export interface SquarePictogramDef {
   id: CarteleriaSquarePictogramId;
@@ -99,6 +102,27 @@ export const SQUARE_PICTOGRAMS: SquarePictogramDef[] = [
     label: 'Videovigilancia (cámara)',
     shortLabel: 'Cámara',
     bgColor: '#EFC84A',
+    fgColor: '#111111',
+  },
+  {
+    id: 'door-signal',
+    label: 'No entrar ni salir con la señal acústica',
+    shortLabel: 'Señal acústica',
+    bgColor: '#F4F4F1',
+    fgColor: '#111111',
+  },
+  {
+    id: 'tram-gap',
+    label: 'Atención al hueco tranvía-andén',
+    shortLabel: 'Hueco andén',
+    bgColor: '#F4F4F1',
+    fgColor: '#111111',
+  },
+  {
+    id: 'person-ring',
+    label: 'Persona en círculo',
+    shortLabel: 'Persona',
+    bgColor: '#F4F4F1',
     fgColor: '#111111',
   },
 ];
@@ -708,6 +732,17 @@ export function drawViaBadge(
   ctx.fillStyle = '#111315';
   ctx.textBaseline = 'middle';
 
+  // Versión vertical: "Vía" arriba y número grande debajo
+  if (h > w * 1.1) {
+    ctx.textAlign = 'center';
+    ctx.font = `300 ${Math.round(w * 0.34)}px ${fontFamily}`;
+    ctx.fillText('Vía', x + w / 2, y + h * 0.2, w * 0.84);
+    ctx.font = `800 ${Math.round(Math.min(w * 1.05, h * 0.52))}px ${fontFamily}`;
+    ctx.fillText(viaNumber.trim() || '1', x + w / 2, y + h * 0.62, w * 0.84);
+    ctx.restore();
+    return;
+  }
+
   // Official horizontal FGV Via badge (Pág. 23, 24, 25): "Vía / Way" + large number
   ctx.textAlign = 'left';
   ctx.font = `700 ${Math.round(h * 0.27)}px ${fontFamily}`;
@@ -1047,6 +1082,106 @@ export function drawSquarePictogram(
     ctx.beginPath();
     ctx.roundRect(905, 716, 34, 156, 3);
     ctx.fill();
+  } else if (
+    id === 'door-signal' ||
+    id === 'tram-gap' ||
+    id === 'person-ring'
+  ) {
+    // Rejilla 100×100 con margen
+    const red = '#D7263D';
+    ctx.translate(x, y);
+    ctx.scale(size / 100, size / 100);
+    ctx.strokeStyle = def.fgColor;
+    ctx.fillStyle = def.fgColor;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    const dot = (cx: number, cy: number, r: number) => {
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+    };
+    const line = (pts: number[][], w: number, color = def.fgColor) => {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = w;
+      ctx.beginPath();
+      ctx.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+      ctx.stroke();
+    };
+
+    if (id === 'door-signal') {
+      // Puerta del tranvía (marco con montantes)
+      ctx.lineWidth = 2.6;
+      ctx.strokeStyle = def.fgColor;
+      ctx.strokeRect(24, 12, 62, 64);
+      line([[44, 12], [44, 76]], 2.6);
+      line([[66, 12], [66, 76]], 2.6);
+      // Altavoz
+      ctx.beginPath();
+      ctx.moveTo(8, 16);
+      ctx.lineTo(13, 16);
+      ctx.lineTo(19, 11);
+      ctx.lineTo(19, 29);
+      ctx.lineTo(13, 24);
+      ctx.lineTo(8, 24);
+      ctx.closePath();
+      ctx.fill();
+      // Persona entrando
+      dot(62, 30, 5.5);
+      line([[60, 38], [56, 56]], 6);
+      line([[58, 44], [74, 52]], 4);
+      line([[58, 44], [46, 54]], 4);
+      line([[56, 56], [64, 72]], 5);
+      line([[56, 56], [46, 72]], 5);
+      // Tachado rojo
+      line([[84, 12], [34, 62]], 4, red);
+      // Flechas rojas hacia dentro
+      line([[16, 88], [36, 88]], 3, red);
+      line([[30, 82], [37, 88], [30, 94]], 3, red);
+      line([[84, 88], [64, 88]], 3, red);
+      line([[70, 82], [63, 88], [70, 94]], 3, red);
+    } else if (id === 'tram-gap') {
+      // Carrocería del tranvía (izquierda, con curva inferior)
+      ctx.fillStyle = def.fgColor;
+      ctx.beginPath();
+      ctx.moveTo(6, 8);
+      ctx.lineTo(24, 8);
+      ctx.lineTo(24, 54);
+      ctx.quadraticCurveTo(24, 72, 42, 72);
+      ctx.lineTo(42, 94);
+      ctx.lineTo(6, 94);
+      ctx.closePath();
+      ctx.fill();
+      // Andén (derecha, más bajo)
+      ctx.fillRect(52, 66, 44, 28);
+      // Persona caminando
+      dot(70, 20, 6);
+      line([[69, 29], [69, 48]], 7);
+      line([[69, 48], [60, 64]], 6);
+      line([[69, 48], [78, 62], [80, 66]], 6);
+      line([[68, 33], [58, 42]], 4.5);
+      line([[69, 33], [80, 40]], 4.5);
+      // Flecha roja hacia el hueco + círculo rojo
+      line([[38, 36], [38, 56]], 3, red);
+      line([[32, 50], [38, 57], [44, 50]], 3, red);
+      ctx.strokeStyle = red;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(46, 74, 8, 0, Math.PI * 2);
+      ctx.stroke();
+    } else {
+      // Persona en círculo
+      ctx.strokeStyle = '#6E1D1D';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.ellipse(50, 50, 38, 36, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      dot(50, 28, 6);
+      line([[32, 40], [68, 40]], 5);
+      line([[50, 40], [50, 58]], 6);
+      line([[50, 56], [38, 76]], 6);
+      line([[50, 56], [62, 76]], 6);
+    }
   } else {
     // exit-door: open doorway rectangle with exiting right arrow
     ctx.strokeStyle = def.fgColor;

@@ -939,9 +939,9 @@ export function MetrovalenciaFreeEditor({
     });
   };
 
-  const handleAddVia = (num: string) => {
+  const handleAddVia = (num: string, vertical = false) => {
     const vh = Math.round(Math.min(130, canvasH * 0.56));
-    const vw = Math.round(vh * 1.36);
+    const vw = vertical ? Math.round(vh * 0.62) : Math.round(vh * 1.36);
     addElement({
       id: makeId('via'),
       type: 'via-badge',
@@ -1293,6 +1293,14 @@ export function MetrovalenciaFreeEditor({
           >
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Vía 2</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => handleAddVia('2', true)}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-amber-300 bg-[#F2C314]/20 px-2.5 py-1.5 text-xs font-semibold text-neutral-900 hover:bg-[#F2C314]/35 whitespace-nowrap shrink-0"
+          >
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Vía vertical</span>
           </button>
           <button
             type="button"
