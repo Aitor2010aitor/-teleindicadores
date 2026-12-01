@@ -125,6 +125,7 @@ import {
 } from './components/MetrovalenciaCocheCanvas';
 import { CocheVideo } from './components/CocheVideo';
 import { CarteleriaMetro } from './components/CarteleriaMetro';
+import { AndenLedMetro } from './components/AndenLedMetro';
 import {
   exportMetroMadridStationToMp4,
   exportMetroMadridStationToPngBlob,
@@ -139,7 +140,7 @@ import {
 type BoardSystem = 'valencia' | 'atocha' | 'adif' | 'renfe' | 'madrid' | 'led';
 type AdifStyle = 'classic' | 'modern';
 type MadridStyle = 'station' | 'lcd';
-type ValenciaStyle = 'station' | 'coche' | 'coche-video' | 'cartel';
+type ValenciaStyle = 'station' | 'coche' | 'coche-video' | 'cartel' | 'anden';
 type WorkspaceMode = 'simple' | 'video' | 'batch' | 'coche';
 type WidthPreset = 'auto' | '97' | '72' | '128';
 type BatchArrowOverride = 'inherit' | 'both' | 'none';
@@ -2124,6 +2125,7 @@ export default function App() {
 
   const isCocheVideo = system === 'valencia' && valenciaStyle === 'coche-video';
   const isCartel = system === 'valencia' && valenciaStyle === 'cartel';
+  const isAnden = system === 'valencia' && valenciaStyle === 'anden';
   const isValenciaCoche =
     (system === 'valencia' && valenciaStyle === 'coche') ||
     (system === 'led' && mode === 'coche');
@@ -3369,7 +3371,7 @@ export default function App() {
               <span className="hidden sm:inline">Tutorial</span>
             </button>
             <div data-tour="descargar" className="shrink-0">
-            {isCocheVideo || isCartel ? null : isValenciaCoche ? (
+            {isCocheVideo || isCartel || isAnden ? null : isValenciaCoche ? (
                 <button
                   type="button"
                   onClick={handleDownloadPng}
@@ -3445,7 +3447,9 @@ export default function App() {
         <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-neutral-900 sm:text-3xl text-balance">
-              {isCartel
+              {isAnden
+                ? 'Indicador LED de andén · Metrovalencia'
+                : isCartel
                 ? 'Cartelería · Metrovalencia'
                 : isCocheVideo
                 ? 'Vídeo por pantallas · Coche Metrovalencia'
@@ -3470,7 +3474,9 @@ export default function App() {
                 : 'Teleindicador Metrovalencia tren'}
             </h1>
             <p className="mt-1 text-sm text-neutral-600 sm:text-base">
-              {isCartel
+              {isAnden
+                ? 'Panel LED de andén con las próximas salidas: hora, línea y destino. Edítalo y descarga el PNG.'
+                : isCartel
                 ? 'Carteles de estación de Metrovalencia: elige una plantilla, edítala o diséñala libremente y descarga el PNG.'
                 : isCocheVideo
                 ? 'Crea varias pantallas del coche, haz que entren deslizándose y descarga el vídeo.'
@@ -3649,6 +3655,19 @@ export default function App() {
                 </button>
                 <button
                   role="tab"
+                  aria-selected={valenciaStyle === 'anden'}
+                  type="button"
+                  onClick={() => setValenciaStyle('anden')}
+                  className={`min-h-[38px] cursor-pointer rounded-md px-3.5 py-1.5 text-sm font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-amber-600 ${
+                    valenciaStyle === 'anden'
+                      ? 'bg-neutral-900 text-white'
+                      : 'text-neutral-600 hover:text-neutral-900'
+                  }`}
+                >
+                  Andén
+                </button>
+                <button
+                  role="tab"
                   aria-selected={false}
                   type="button"
                   onClick={() => setSystem('led')}
@@ -3742,7 +3761,8 @@ export default function App() {
 
         {isCocheVideo && <CocheVideo conMarco={valenciaWithFrame} />}
         {isCartel && <CarteleriaMetro />}
-        {!isCocheVideo && !isCartel && (
+        {isAnden && <AndenLedMetro />}
+        {!isCocheVideo && !isCartel && !isAnden && (
         <>
         {/* Hero Preview Stage */}
         <section
