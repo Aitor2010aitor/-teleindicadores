@@ -3561,6 +3561,41 @@ export default function App() {
               </div>
             )}
 
+            {(system === 'renfe' || system === 'atocha') && (
+              <div
+                role="tablist"
+                aria-label="Categoría de Renfe"
+                className="inline-flex rounded-lg border border-neutral-200 bg-white p-1"
+              >
+                <button
+                  role="tab"
+                  aria-selected={system === 'renfe'}
+                  type="button"
+                  onClick={() => setSystem('renfe')}
+                  className={`min-h-[38px] cursor-pointer rounded-md px-3.5 py-1.5 text-sm font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-amber-600 ${
+                    system === 'renfe'
+                      ? 'bg-neutral-900 text-white'
+                      : 'text-neutral-600 hover:text-neutral-900'
+                  }`}
+                >
+                  Media Distancia
+                </button>
+                <button
+                  role="tab"
+                  aria-selected={system === 'atocha'}
+                  type="button"
+                  onClick={() => setSystem('atocha')}
+                  className={`min-h-[38px] cursor-pointer rounded-md px-3.5 py-1.5 text-sm font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-amber-600 ${
+                    system === 'atocha'
+                      ? 'bg-neutral-900 text-white'
+                      : 'text-neutral-600 hover:text-neutral-900'
+                  }`}
+                >
+                  Andén Atocha
+                </button>
+              </div>
+            )}
+
             {system === 'valencia' && (
               <div
                 role="tablist"
