@@ -15,7 +15,7 @@ type Opcion = {
 // cambiar de indicador en la barra superior).
 const OPCIONES: Opcion[] = [
   { id: 'adif', nombre: 'Adif', detalle: 'Salidas clásico y Alta Velocidad', color: '#ffffff', texto: '#0f2f2f', logo: 'logos/adif.png' },
-  { id: 'renfe', nombre: 'Renfe', detalle: 'Media Distancia · Andén Atocha', color: '#ffffff', texto: '#3b0a30', logo: 'logos/renfe.png' },
+  { id: 'renfe', nombre: 'Renfe', detalle: 'Media Distancia · Cercanías · Cartelería', color: '#ffffff', texto: '#3b0a30', logo: 'logos/renfe.png' },
   { id: 'valencia', nombre: 'Metrovalencia', detalle: 'Estación y tren', color: '#ffffff', texto: '#7a1410', logo: 'logos/metrovalencia.png' },
   { id: 'madrid', nombre: 'Metro Madrid', detalle: 'Andén e interior de tren', color: '#ffffff', texto: '#7a1410', logo: 'logos/metro-madrid.png' },
 ];

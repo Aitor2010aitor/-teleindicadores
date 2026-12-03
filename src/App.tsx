@@ -148,8 +148,38 @@ import {
   MetroMadridStationCanvas,
   MetroMadridStationConfig,
 } from './components/MetroMadridStationCanvas';
+import {
+  CercaniasBannerMode,
+  CercaniasBilingualMode,
+  CercaniasFontFamily,
+  CercaniasNextStopLang,
+  CercaniasRightCornerMode,
+  exportRenfeCercaniasToMp4,
+  exportRenfeCercaniasToPngBlob,
+  getRenfeCercaniasCycleDurationSec,
+  RenfeCercaniasTrainCanvas,
+  RenfeCercaniasTrainConfig,
+} from './components/RenfeCercaniasTrainCanvas';
+import {
+  CERCANIAS_LINE_COLOR_PRESETS,
+  exportRenfeStationSignToPngBlob,
+  RenfeSignAlign,
+  RenfeSignArrow,
+  RenfeSignFont,
+  RenfeSignKind,
+  RenfeStationSignCanvas,
+  RenfeStationSignConfig,
+} from './components/RenfeStationSignCanvas';
 
-type BoardSystem = 'valencia' | 'atocha' | 'adif' | 'renfe' | 'madrid' | 'led';
+type BoardSystem =
+  | 'valencia'
+  | 'atocha'
+  | 'adif'
+  | 'renfe'
+  | 'cercanias'
+  | 'renfe-cartel'
+  | 'madrid'
+  | 'led';
 type AdifStyle = 'classic' | 'modern' | 'platform' | 'station';
 type MadridStyle = 'station' | 'lcd';
 type ValenciaStyle = 'station' | 'coche' | 'coche-video' | 'cartel' | 'anden';
@@ -450,6 +480,309 @@ function createDefaultRenfeConfig(): RenfeMdConfig {
     tickerText: 'Final de trajecte   Final de trayecto',
     animateTicker: true,
     tickerSpeedPxPerSec: 115,
+  };
+}
+
+interface CercaniasTrainPreset {
+  id: string;
+  label: string;
+  config: Partial<RenfeCercaniasTrainConfig>;
+}
+
+const CERCANIAS_TRAIN_PRESETS: CercaniasTrainPreset[] = [
+  {
+    id: 'c1-valencia-gandia',
+    label: 'C1 València Nord · Gandia',
+    config: {
+      lineCode: 'C1',
+      destination: 'GANDIA',
+      stops: [
+        'VALENC-NORD',
+        'ALFAFAR-BEN.',
+        'MASSANASSA',
+        'CATARROJA',
+        'SILLA',
+        'SOLLANA',
+        'SUECA',
+        'CULLERA',
+        'TAVERNES',
+        'XERACO',
+        'GANDIA',
+      ],
+      currentStopIndex: 0,
+      bilingualMode: 'alternate',
+      temperatureText: '17°C',
+      clockText: '17:35',
+    },
+  },
+  {
+    id: 'c2-valencia-xativa',
+    label: 'C2 València Nord · Xàtiva',
+    config: {
+      lineCode: 'C2',
+      destination: 'XÀTIVA',
+      stops: [
+        'VALENC-NORD',
+        'ALFAFAR-BEN.',
+        'MASSANASSA',
+        'CATARROJA',
+        'SILLA',
+        'BENIFAIÓ',
+        'ALGEMESÍ',
+        'ALZIRA',
+        'CARCAIXENT',
+        'LA POBLA LL.',
+        'XÀTIVA',
+      ],
+      currentStopIndex: 0,
+      bilingualMode: 'alternate',
+      temperatureText: '19°C',
+      clockText: '18:10',
+    },
+  },
+  {
+    id: 'c3-madrid-aranjuez',
+    label: 'C3 Chamartín · Aranjuez',
+    config: {
+      lineCode: 'C3',
+      destination: 'ARANJUEZ',
+      stops: [
+        'CHAMARTÍN',
+        'NUEVOS MIN.',
+        'SOL',
+        'ATOCHA',
+        'VILLAVERDE B.',
+        'EL CASAR',
+        'PINTO',
+        'VALDEMORO',
+        'CIEMPOZUELOS',
+        'ARANJUEZ',
+      ],
+      currentStopIndex: 3,
+      bilingualMode: 'es',
+      temperatureText: '15°C',
+      clockText: '09:45',
+    },
+  },
+  {
+    id: 'c4-madrid-parla',
+    label: 'C4 Alcobendas · Parla',
+    config: {
+      lineCode: 'C4',
+      destination: 'PARLA',
+      stops: [
+        'ALCOBENDAS',
+        'CANTOBLANCO',
+        'CHAMARTÍN',
+        'NUEVOS MIN.',
+        'SOL',
+        'ATOCHA',
+        'VILLAVERDE A.',
+        'GETAFE CENT.',
+        'PARLA',
+      ],
+      currentStopIndex: 4,
+      bilingualMode: 'es',
+      temperatureText: '16°C',
+      clockText: '12:20',
+    },
+  },
+  {
+    id: 'r2-barcelona-macanet',
+    label: 'R2 Barcelona · Maçanet',
+    config: {
+      lineCode: 'R2',
+      destination: 'MAÇANET-M.',
+      stops: [
+        'AEROPORT',
+        'EL PRAT',
+        'BELLVITGE',
+        'SANTS',
+        'P. DE GRÀCIA',
+        'CLOT-ARAGÓ',
+        'ST. ANDREU',
+        'GRANOLERS',
+      ],
+      currentStopIndex: 3,
+      bilingualMode: 'alternate',
+      temperatureText: '20°C',
+      clockText: '14:15',
+    },
+  },
+];
+
+function createDefaultCercaniasConfig(): RenfeCercaniasTrainConfig {
+  return {
+    lineCode: 'C1',
+    destination: 'GANDIA',
+    stops: [
+      'VALENC-NORD',
+      'ALFAFAR-BEN.',
+      'MASSANASSA',
+      'CATARROJA',
+      'SILLA',
+      'SOLLANA',
+      'SUECA',
+      'CULLERA',
+      'TAVERNES',
+      'XERACO',
+      'GANDIA',
+    ],
+    currentStopIndex: 0,
+    bannerMode: 'destination',
+    nextStopLang: 'en',
+    showThermometerOnNextStop: false,
+    frameFinalStop: true,
+    extraFramedStops: [],
+    customBannerLabel: 'AVISO:',
+    customBannerValue: 'FINAL DE TRAYECTO',
+    bilingualMode: 'alternate',
+    rightCornerMode: 'alternate',
+    temperatureText: '17°C',
+    clockText: '17:35',
+    useLiveClock: false,
+    blinkClockColon: false,
+    autoPaginateStops: true,
+    pinnedStopPage: 0,
+    pageDurationSec: 4,
+    lcdTint: false,
+  };
+}
+
+interface RenfeStationSignPreset {
+  id: string;
+  label: string;
+  config: Partial<RenfeStationSignConfig>;
+}
+
+const RENFE_STATION_SIGN_PRESETS: RenfeStationSignPreset[] = [
+  {
+    id: 'c1-c2-valencia-nord',
+    label: 'C-1 / C-2 València Nord (Líneas)',
+    config: {
+      signKind: 'lines',
+      redSideCaps: true,
+      linesAlign: 'center',
+      linesArrow: 'none',
+      lines: [
+        { id: 'l-1', lineCode: 'C-1', destination: 'València Nord', color: '#2187E7' },
+        { id: 'l-2', lineCode: 'C-2', destination: 'València Nord', color: '#F39347' },
+      ],
+    },
+  },
+  {
+    id: 'badges-c1-c2-valencia-nord',
+    label: '[C-1][C-2] València Nord (Pastillas)',
+    config: {
+      signKind: 'badges',
+      redSideCaps: true,
+      badgesArrow: 'none',
+      badgesDestination: 'València Nord',
+      badges: [
+        { id: 'b-1', code: 'C-1', bgColor: '#2A87C8', textColor: '#FFFFFF' },
+        { id: 'b-2', code: 'C-2', bgColor: '#E5B73B', textColor: '#2E2A24' },
+      ],
+    },
+  },
+  {
+    id: 'split-el-romani-gandia',
+    label: 'El Romani | [C-1] Gandia (Mixto)',
+    config: {
+      signKind: 'split',
+      splitStationName: 'El Romani',
+      splitDestination: 'Gandia',
+      splitRatioPercent: 53,
+      splitBadges: [
+        { id: 'sb-1', code: 'C-1', bgColor: '#59A9E6', textColor: '#FFFFFF' },
+      ],
+    },
+  },
+  {
+    id: 'alfafar-benetusser',
+    label: 'Alfafar-Benetússer (Rojo)',
+    config: {
+      signKind: 'station',
+      stationName: 'Alfafar-Benetússer',
+      stationSubtitle: '',
+    },
+  },
+  {
+    id: 'eixida-salida-exit',
+    label: '← Eixida/Salida/Exit (Gris)',
+    config: {
+      signKind: 'wayfinding',
+      redSideCaps: true,
+      wayfindingArrow: 'left',
+      wayfindingPrimary: 'Eixida',
+      wayfindingSecondary: '/Salida/Exit',
+      wayfindingAlign: 'left',
+    },
+  },
+  {
+    id: 'split-silla-c1-c2',
+    label: 'Silla | [C-1][C-2] València (Mixto)',
+    config: {
+      signKind: 'split',
+      splitStationName: 'Silla',
+      splitDestination: 'València Nord',
+      splitRatioPercent: 46,
+      splitBadges: [
+        { id: 'sb-1', code: 'C-1', bgColor: '#2A87C8', textColor: '#FFFFFF' },
+        { id: 'sb-2', code: 'C-2', bgColor: '#E5B73B', textColor: '#2E2A24' },
+      ],
+    },
+  },
+];
+
+function createDefaultRenfeSignConfig(): RenfeStationSignConfig {
+  return {
+    signKind: 'lines',
+    redSideCaps: true,
+    signWidth: 960,
+    signHeight: 156,
+    customBgColor: undefined,
+    customBgColor2: undefined,
+    customTextColor: undefined,
+    sideCapColor: '#EE3228',
+    sideCapWidth: 14,
+    fontFamily: 'jakarta',
+    fontSizeScale: 1,
+    borderRadius: 0,
+    borderWidth: 0,
+    borderColor: '#18181B',
+    textOffsetX: 0,
+    textOffsetY: 0,
+    lines: [
+      { id: 'l-1', lineCode: 'C-1', destination: 'València Nord', color: '#2187E7' },
+      { id: 'l-2', lineCode: 'C-2', destination: 'València Nord', color: '#F39347' },
+    ],
+    linesAlign: 'center',
+    linesArrow: 'none',
+    badges: [
+      { id: 'b-1', code: 'C-1', bgColor: '#2A87C8', textColor: '#FFFFFF' },
+      { id: 'b-2', code: 'C-2', bgColor: '#E5B73B', textColor: '#2E2A24' },
+    ],
+    badgesDestination: 'València Nord',
+    badgesArrow: 'none',
+    badgesAlign: 'center',
+    stationName: 'Alfafar-Benetússer',
+    stationSubtitle: '',
+    stationAlign: 'center',
+    stationArrow: 'none',
+    splitStationName: 'El Romani',
+    splitBadges: [
+      { id: 'sb-1', code: 'C-1', bgColor: '#59A9E6', textColor: '#FFFFFF' },
+    ],
+    splitDestination: 'Gandia',
+    splitRatioPercent: 53,
+    splitArrow: 'none',
+    showSplitRightEdge: true,
+    splitRightEdgeColor: '#525558',
+    wayfindingArrow: 'left',
+    wayfindingPrimary: 'Eixida',
+    wayfindingSecondary: '/Salida/Exit',
+    wayfindingAlign: 'left',
+    wayfindingSecondaryItalic: true,
   };
 }
 
@@ -1950,6 +2283,16 @@ export default function App() {
   const [renfePlaying, setRenfePlaying] = useState(true);
   const [renfeWithFrame, setRenfeWithFrame] = useState(true);
 
+  // Renfe Cercanías Civia interior train LCD mode state
+  const [cercaniasConfig, setCercaniasConfig] =
+    useState<RenfeCercaniasTrainConfig>(createDefaultCercaniasConfig);
+  const [cercaniasElapsedSec, setCercaniasElapsedSec] = useState(0);
+  const [cercaniasPlaying, setCercaniasPlaying] = useState(true);
+
+  // Renfe Cercanías station signage state
+  const [renfeSignConfig, setRenfeSignConfig] =
+    useState<RenfeStationSignConfig>(createDefaultRenfeSignConfig);
+
   // Metro Madrid LCD + Station LED modes state
   const [madridConfig, setMadridConfig] = useState<MetroMadridConfig>(
     createDefaultMadridConfig
@@ -2252,6 +2595,49 @@ export default function App() {
     }, 33);
     return () => window.clearInterval(timer);
   }, [system, renfePlaying, renfeIsDynamic, renfeCycleDurationSec]);
+
+  const cercaniasCycleDurationSec = useMemo(
+    () => getRenfeCercaniasCycleDurationSec(cercaniasConfig),
+    [cercaniasConfig]
+  );
+
+  const cercaniasTotalStopPages = useMemo(
+    () =>
+      Math.max(
+        1,
+        Math.ceil(
+          cercaniasConfig.stops.map((s) => s.trim()).filter(Boolean).length / 4
+        )
+      ),
+    [cercaniasConfig.stops]
+  );
+
+  const cercaniasIsDynamic =
+    cercaniasConfig.bannerMode === 'cycle' ||
+    cercaniasConfig.bilingualMode === 'alternate' ||
+    cercaniasConfig.bilingualMode === 'trilingual' ||
+    (cercaniasConfig.bannerMode === 'next-stop' &&
+      cercaniasConfig.nextStopLang === 'cycle') ||
+    cercaniasConfig.rightCornerMode === 'alternate' ||
+    cercaniasConfig.blinkClockColon ||
+    cercaniasConfig.useLiveClock ||
+    (cercaniasConfig.autoPaginateStops && cercaniasTotalStopPages > 1);
+
+  useEffect(() => {
+    if (system !== 'cercanias' || !cercaniasPlaying || !cercaniasIsDynamic) {
+      return;
+    }
+    let lastNow = performance.now();
+    const timer = window.setInterval(() => {
+      const now = performance.now();
+      const dt = (now - lastNow) / 1000;
+      lastNow = now;
+      setCercaniasElapsedSec(
+        (prev) => (prev + dt) % Math.max(1, cercaniasCycleDurationSec)
+      );
+    }, 50);
+    return () => window.clearInterval(timer);
+  }, [system, cercaniasPlaying, cercaniasIsDynamic, cercaniasCycleDurationSec]);
 
   const madridCycleDurationSec = useMemo(() => {
     if (!madridConfig.animateTicker) return 5;
@@ -2736,6 +3122,39 @@ export default function App() {
       triggerDownload(blob, `renfe-md-${slug}.png`);
       return;
     }
+    if (system === 'cercanias') {
+      const blob = await exportRenfeCercaniasToPngBlob(
+        cercaniasConfig,
+        cercaniasElapsedSec,
+        renfeWithFrame
+      );
+      if (!blob) return;
+      const slug = makeSlug(
+        `${cercaniasConfig.lineCode}-${cercaniasConfig.destination || 'cercanias'}`
+      );
+      triggerDownload(blob, `renfe-cercanias-${slug}.png`);
+      return;
+    }
+    if (system === 'renfe-cartel') {
+      const blob = await exportRenfeStationSignToPngBlob(
+        renfeSignConfig,
+        renfeWithFrame
+      );
+      if (!blob) return;
+      const slug = makeSlug(
+        renfeSignConfig.signKind === 'station'
+          ? renfeSignConfig.stationName
+          : renfeSignConfig.signKind === 'split'
+          ? `${renfeSignConfig.splitStationName}-${renfeSignConfig.splitDestination}`
+          : renfeSignConfig.signKind === 'badges'
+          ? renfeSignConfig.badgesDestination
+          : renfeSignConfig.signKind === 'wayfinding'
+          ? renfeSignConfig.wayfindingPrimary
+          : renfeSignConfig.lines[0]?.destination || 'cartel'
+      );
+      triggerDownload(blob, `renfe-cartel-${slug}.png`);
+      return;
+    }
     if (system === 'madrid') {
       if (madridStyle === 'station') {
         const blob = await exportMetroMadridStationToPngBlob(
@@ -2796,6 +3215,14 @@ export default function App() {
           : await exportAdifBoardToPngBlob(adifConfig, adifElapsedSec)
         : system === 'renfe'
         ? await exportRenfeMdToPngBlob(renfeConfig, renfeElapsedSec)
+        : system === 'cercanias'
+        ? await exportRenfeCercaniasToPngBlob(
+            cercaniasConfig,
+            cercaniasElapsedSec,
+            renfeWithFrame
+          )
+        : system === 'renfe-cartel'
+        ? await exportRenfeStationSignToPngBlob(renfeSignConfig, renfeWithFrame)
         : system === 'madrid'
         ? madridStyle === 'station'
           ? await exportMetroMadridStationToPngBlob(
@@ -2940,6 +3367,27 @@ export default function App() {
         url,
         blob: result.blob,
         filename: `renfe-md-${slug}.${result.extension}`,
+        extension: result.extension,
+        durationSec: result.durationSec,
+      };
+    }
+
+    if (system === 'cercanias') {
+      const result = await exportRenfeCercaniasToMp4({
+        config: cercaniasConfig,
+        loops: videoLoops,
+        withFrame: renfeWithFrame,
+        fps: 30,
+        onProgress: (pct) => setMp4Progress(pct),
+      });
+      const url = URL.createObjectURL(result.blob);
+      const slug = makeSlug(
+        `${cercaniasConfig.lineCode}-${cercaniasConfig.destination || 'cercanias'}`
+      );
+      return {
+        url,
+        blob: result.blob,
+        filename: `renfe-cercanias-${slug}.${result.extension}`,
         extension: result.extension,
         durationSec: result.durationSec,
       };
@@ -3534,6 +3982,20 @@ export default function App() {
       setActionError(null);
       return;
     }
+    if (system === 'cercanias') {
+      setCercaniasConfig(createDefaultCercaniasConfig());
+      setCercaniasElapsedSec(0);
+      setCercaniasPlaying(true);
+      setRenfeWithFrame(true);
+      setActionError(null);
+      return;
+    }
+    if (system === 'renfe-cartel') {
+      setRenfeSignConfig(createDefaultRenfeSignConfig());
+      setRenfeWithFrame(true);
+      setActionError(null);
+      return;
+    }
     if (system === 'madrid') {
       if (madridStyle === 'station') {
         setMadridStationConfig(createDefaultMadridStationConfig());
@@ -3574,6 +4036,7 @@ export default function App() {
         (adifStyle === 'platform' && adifPlatformIsDynamic) ||
         (adifStyle === 'modern' && adifIsDynamic))) ||
     (system === 'renfe' && renfeIsDynamic) ||
+    (system === 'cercanias' && cercaniasIsDynamic) ||
     (system === 'madrid' &&
       ((madridStyle === 'station' && madridStationIsDynamic) ||
         (madridStyle === 'lcd' &&
@@ -3668,7 +4131,10 @@ export default function App() {
                   {mp4Progress !== null ? `MP4 ${mp4Progress}%` : 'Descargar MP4'}
                 </span>
               </button>
-            ) : system === 'adif' || system === 'renfe' ? (
+            ) : system === 'adif' ||
+              system === 'renfe' ||
+              system === 'cercanias' ||
+              system === 'renfe-cartel' ? (
               <button
                 type="button"
                 onClick={handleDownloadPng}
@@ -3747,6 +4213,10 @@ export default function App() {
                   : 'Indicador de Alta Velocidad Renfe · Adif'
                 : system === 'renfe'
                 ? 'Teleindicador Renfe Media Distancia'
+                : system === 'cercanias'
+                ? 'Teleindicador interior de tren · Cercanías Renfe'
+                : system === 'renfe-cartel'
+                ? 'Cartelería de estación · Renfe Cercanías'
                 : system === 'madrid'
                 ? madridStyle === 'station'
                   ? 'Indicador LED de estación · Metro de Madrid'
@@ -3778,6 +4248,10 @@ export default function App() {
                   : 'Edita las salidas o llegadas, los horarios, destinos, operadores (AVE, Avant, Euromed, Alvia, iryo, OUIGO), vías y observaciones.'
                 : system === 'renfe'
                 ? 'Edita la próxima parada, el destino, el número de coche, la temperatura y la hora.'
+                : system === 'cercanias'
+                ? 'Edita la línea, el destino, el termómetro inferior de paradas (4 por página), la estación actual, la temperatura y la hora.'
+                : system === 'renfe-cartel'
+                ? 'Crea carteles blancos de líneas (C-1, C-2…), placas rojas de estación y señales grises de salida/dirección.'
                 : system === 'madrid'
                 ? madridStyle === 'station'
                   ? 'Alterna entre cuenta atrás (ANDEN SENTIDO / destino / minutos) y tren entrando con aviso rojo desplazable.'
@@ -3883,11 +4357,14 @@ export default function App() {
               </div>
             )}
 
-            {(system === 'renfe' || system === 'atocha') && (
+            {(system === 'renfe' ||
+              system === 'cercanias' ||
+              system === 'atocha' ||
+              system === 'renfe-cartel') && (
               <div
                 role="tablist"
                 aria-label="Categoría de Renfe"
-                className="inline-flex rounded-lg border border-neutral-200 bg-white p-1"
+                className="inline-flex flex-wrap rounded-lg border border-neutral-200 bg-white p-1"
               >
                 <button
                   role="tab"
@@ -3904,6 +4381,19 @@ export default function App() {
                 </button>
                 <button
                   role="tab"
+                  aria-selected={system === 'cercanias'}
+                  type="button"
+                  onClick={() => setSystem('cercanias')}
+                  className={`min-h-[38px] cursor-pointer rounded-md px-3.5 py-1.5 text-sm font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-amber-600 ${
+                    system === 'cercanias'
+                      ? 'bg-neutral-900 text-white'
+                      : 'text-neutral-600 hover:text-neutral-900'
+                  }`}
+                >
+                  Cercanías (tren)
+                </button>
+                <button
+                  role="tab"
                   aria-selected={system === 'atocha'}
                   type="button"
                   onClick={() => setSystem('atocha')}
@@ -3914,6 +4404,19 @@ export default function App() {
                   }`}
                 >
                   Andén Atocha
+                </button>
+                <button
+                  role="tab"
+                  aria-selected={system === 'renfe-cartel'}
+                  type="button"
+                  onClick={() => setSystem('renfe-cartel')}
+                  className={`min-h-[38px] cursor-pointer rounded-md px-3.5 py-1.5 text-sm font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-amber-600 ${
+                    system === 'renfe-cartel'
+                      ? 'bg-neutral-900 text-white'
+                      : 'text-neutral-600 hover:text-neutral-900'
+                  }`}
+                >
+                  Cartelería estación
                 </button>
               </div>
             )}
@@ -4142,6 +4645,19 @@ export default function App() {
                 withFrame={renfeWithFrame}
                 className="w-full max-w-[740px] mx-auto"
               />
+            ) : system === 'cercanias' ? (
+              <RenfeCercaniasTrainCanvas
+                config={cercaniasConfig}
+                elapsedSec={cercaniasElapsedSec}
+                withFrame={renfeWithFrame}
+                className="w-full max-w-[740px] mx-auto"
+              />
+            ) : system === 'renfe-cartel' ? (
+              <RenfeStationSignCanvas
+                config={renfeSignConfig}
+                withFrame={renfeWithFrame}
+                className="w-full max-w-[920px] mx-auto"
+              />
             ) : system === 'madrid' ? (
               madridStyle === 'station' ? (
                 <MetroMadridStationCanvas
@@ -4196,6 +4712,8 @@ export default function App() {
                             : setAdifPlaying((prev) => !prev)
                           : system === 'renfe'
                           ? setRenfePlaying((prev) => !prev)
+                          : system === 'cercanias'
+                          ? setCercaniasPlaying((prev) => !prev)
                           : system === 'madrid'
                           ? madridStyle === 'station'
                             ? setMadridStationPlaying((prev) => !prev)
@@ -4224,6 +4742,8 @@ export default function App() {
                           : adifPlaying
                         : system === 'renfe'
                         ? renfePlaying
+                        : system === 'cercanias'
+                        ? cercaniasPlaying
                         : system === 'madrid'
                         ? madridStyle === 'station'
                           ? madridStationPlaying
@@ -4260,6 +4780,8 @@ export default function App() {
                             : setAdifElapsedSec(0)
                           : system === 'renfe'
                           ? setRenfeElapsedSec(0)
+                          : system === 'cercanias'
+                          ? setCercaniasElapsedSec(0)
                           : system === 'madrid'
                           ? madridStyle === 'station'
                             ? setMadridStationElapsedSec(0)
@@ -4309,6 +4831,8 @@ export default function App() {
                         : `${adifElapsedSec.toFixed(1)}s / ${adifCycleDurationSec.toFixed(1)}s`
                       : system === 'renfe'
                       ? `${renfeElapsedSec.toFixed(1)}s / ${renfeCycleDurationSec.toFixed(1)}s`
+                      : system === 'cercanias'
+                      ? `${cercaniasElapsedSec.toFixed(1)}s / ${cercaniasCycleDurationSec.toFixed(1)}s`
                       : system === 'madrid'
                       ? madridStyle === 'station'
                         ? `${madridStationElapsedSec.toFixed(1)}s / ${madridStationCycleDurationSec.toFixed(1)}s`
@@ -4392,6 +4916,8 @@ export default function App() {
                         : Math.max(0.1, adifCycleDurationSec)
                       : system === 'renfe'
                       ? Math.max(0.1, renfeCycleDurationSec)
+                      : system === 'cercanias'
+                      ? Math.max(0.1, cercaniasCycleDurationSec)
                       : system === 'madrid'
                       ? madridStyle === 'station'
                         ? Math.max(0.1, madridStationCycleDurationSec)
@@ -4416,6 +4942,8 @@ export default function App() {
                         : adifElapsedSec
                       : system === 'renfe'
                       ? renfeElapsedSec
+                      : system === 'cercanias'
+                      ? cercaniasElapsedSec
                       : system === 'madrid'
                       ? madridStyle === 'station'
                         ? madridStationElapsedSec
@@ -4449,6 +4977,9 @@ export default function App() {
                     } else if (system === 'renfe') {
                       setRenfePlaying(false);
                       setRenfeElapsedSec(val);
+                    } else if (system === 'cercanias') {
+                      setCercaniasPlaying(false);
+                      setCercaniasElapsedSec(val);
                     } else if (system === 'madrid') {
                       if (madridStyle === 'station') {
                         setMadridStationPlaying(false);
@@ -4574,6 +5105,33 @@ export default function App() {
                   <span aria-hidden="true">·</span>
                   <span>Coche {renfeConfig.coachNumber || '1'}</span>
                 </>
+              ) : system === 'cercanias' ? (
+                <>
+                  <span>Renfe Cercanías · Civia</span>
+                  <span aria-hidden="true">·</span>
+                  <span className="font-mono-tabular">800 × 600 px</span>
+                  <span aria-hidden="true">·</span>
+                  <span>
+                    {cercaniasConfig.lineCode || 'C1'} ·{' '}
+                    {cercaniasConfig.destination || 'GANDIA'}
+                  </span>
+                </>
+              ) : system === 'renfe-cartel' ? (
+                <>
+                  <span>Renfe Cercanías · Cartelería</span>
+                  <span aria-hidden="true">·</span>
+                  <span className="font-mono-tabular">
+                    {renfeSignConfig.signWidth || 960} × {renfeSignConfig.signHeight || 156} px
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span>
+                    {renfeSignConfig.signKind === 'station'
+                      ? renfeSignConfig.stationName || 'Estación'
+                      : renfeSignConfig.signKind === 'wayfinding'
+                      ? renfeSignConfig.wayfindingPrimary || 'Señalización'
+                      : 'Direcciones de línea'}
+                  </span>
+                </>
               ) : system === 'madrid' ? (
                 madridStyle === 'station' ? (
                   <>
@@ -4625,7 +5183,9 @@ export default function App() {
                     ? setAtochaWithFrame((prev) => !prev)
                     : system === 'adif'
                     ? setAdifWithFrame((prev) => !prev)
-                    : system === 'renfe'
+                    : system === 'renfe' ||
+                      system === 'cercanias' ||
+                      system === 'renfe-cartel'
                     ? setRenfeWithFrame((prev) => !prev)
                     : system === 'madrid'
                     ? setMadridWithFrame((prev) => !prev)
@@ -4642,7 +5202,9 @@ export default function App() {
                         ? atochaWithFrame
                         : system === 'adif'
                         ? adifWithFrame
-                        : system === 'renfe'
+                        : system === 'renfe' ||
+                          system === 'cercanias' ||
+                          system === 'renfe-cartel'
                         ? renfeWithFrame
                         : system === 'madrid'
                         ? madridWithFrame
@@ -4659,7 +5221,9 @@ export default function App() {
                   ? atochaWithFrame
                   : system === 'adif'
                   ? adifWithFrame
-                  : system === 'renfe'
+                  : system === 'renfe' ||
+                    system === 'cercanias' ||
+                    system === 'renfe-cartel'
                   ? renfeWithFrame
                   : system === 'madrid'
                   ? madridWithFrame
@@ -4715,7 +5279,9 @@ export default function App() {
                 <span>PNG</span>
               </button>
 
-              {!isValenciaCoche && !(system === 'adif' && adifStyle === 'station') && (
+              {!isValenciaCoche &&
+                !(system === 'adif' && adifStyle === 'station') &&
+                system !== 'renfe-cartel' && (
               <>
               <button
                 type="button"
@@ -6848,6 +7414,2771 @@ export default function App() {
                   placeholder="Final de trajecte   Final de trayecto (déjalo vacío para ocultarlo)"
                   className="w-full rounded-md border border-neutral-300 bg-white px-3.5 py-2.5 text-sm font-medium text-neutral-900 focus:border-[#7E0063] focus:outline-none"
                 />
+              </div>
+            </div>
+          )}
+
+          {/* RENFE CERCANÍAS CIVIA TRAIN LCD WORKSPACE */}
+          {system === 'cercanias' && (
+            <div className="space-y-6">
+              {/* Quick Presets */}
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-neutral-200 pb-4">
+                <div>
+                  <h2 className="text-base font-semibold text-neutral-900">
+                    Pantalla interior de tren Renfe Cercanías (Civia)
+                  </h2>
+                  <p className="text-xs text-neutral-500 mt-0.5">
+                    Personaliza la línea, el destino, el termómetro inferior de paradas y el ciclo bilingüe.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {CERCANIAS_TRAIN_PRESETS.map((preset) => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => {
+                        setCercaniasConfig((prev) => ({
+                          ...prev,
+                          ...preset.config,
+                        }));
+                        setCercaniasElapsedSec(0);
+                      }}
+                      className="cursor-pointer rounded-md border border-neutral-200 bg-neutral-50 px-2.5 py-1.5 text-xs font-medium text-neutral-700 transition-colors hover:border-neutral-400 hover:bg-neutral-100 whitespace-nowrap shrink-0"
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+                {/* Columna izquierda: Cabecera y zona granate */}
+                <div className="space-y-4 lg:col-span-7">
+                  <div className="rounded-lg border border-neutral-200 bg-neutral-50/60 p-4 space-y-4">
+                    <span className="block text-xs font-semibold uppercase tracking-wide text-neutral-500">
+                      Línea y destino
+                    </span>
+
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+                      <div className="sm:col-span-1">
+                        <label
+                          htmlFor="cercanias-line"
+                          className="block text-xs font-semibold uppercase tracking-wide text-neutral-500 mb-1.5"
+                        >
+                          Línea
+                        </label>
+                        <input
+                          id="cercanias-line"
+                          type="text"
+                          value={cercaniasConfig.lineCode}
+                          onChange={(e) =>
+                            setCercaniasConfig((prev) => ({
+                              ...prev,
+                              lineCode: e.target.value,
+                            }))
+                          }
+                          placeholder="C1"
+                          className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm font-bold text-neutral-900 uppercase focus:border-[#58A7E5] focus:outline-none"
+                        />
+                      </div>
+
+                      <div className="sm:col-span-3">
+                        <label
+                          htmlFor="cercanias-dest"
+                          className="block text-xs font-semibold uppercase tracking-wide text-neutral-500 mb-1.5"
+                        >
+                          Destino principal
+                        </label>
+                        <input
+                          id="cercanias-dest"
+                          type="text"
+                          value={cercaniasConfig.destination}
+                          onChange={(e) =>
+                            setCercaniasConfig((prev) => ({
+                              ...prev,
+                              destination: e.target.value,
+                            }))
+                          }
+                          placeholder="GANDIA"
+                          className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm font-semibold text-neutral-900 uppercase focus:border-[#8E2525] focus:outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <span className="block text-xs font-semibold uppercase tracking-wide text-neutral-500 mb-1.5">
+                        Contenido de la franja granate central
+                      </span>
+                      <div className="inline-flex flex-wrap rounded-md border border-neutral-200 bg-white p-0.5">
+                        {(
+                          [
+                            { val: 'destination', label: 'Destino' },
+                            { val: 'next-stop', label: 'Próxima estación' },
+                            { val: 'at-station', label: 'En estación' },
+                            { val: 'cycle', label: 'Ciclo automático' },
+                            { val: 'custom', label: 'Texto libre' },
+                          ] as { val: CercaniasBannerMode; label: string }[]
+                        ).map((opt) => (
+                          <button
+                            key={opt.val}
+                            type="button"
+                            onClick={() => {
+                              setCercaniasConfig((prev) => ({
+                                ...prev,
+                                bannerMode: opt.val,
+                              }));
+                              setCercaniasElapsedSec(0);
+                            }}
+                            className={`cursor-pointer rounded px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                              cercaniasConfig.bannerMode === opt.val
+                                ? 'bg-[#8E2525] text-white'
+                                : 'text-neutral-600 hover:text-neutral-900'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {(cercaniasConfig.bannerMode === 'next-stop' ||
+                      cercaniasConfig.bannerMode === 'cycle') && (
+                      <div className="rounded-md border border-neutral-200 bg-white p-3 space-y-2.5">
+                        <div>
+                          <span className="block text-xs font-semibold uppercase tracking-wide text-neutral-500 mb-1.5">
+                            Rótulo de próxima estación
+                          </span>
+                          <div className="inline-flex flex-wrap rounded-md border border-neutral-200 bg-neutral-50 p-0.5">
+                            {(
+                              [
+                                { val: 'en', label: 'NEXT STOP:' },
+                                { val: 'val', label: 'PROPERA PARADA:' },
+                                { val: 'es', label: 'PROXIMA ESTACION:' },
+                                { val: 'cycle', label: 'Ciclo ES / VAL / EN' },
+                              ] as { val: CercaniasNextStopLang; label: string }[]
+                            ).map((opt) => (
+                              <button
+                                key={opt.val}
+                                type="button"
+                                onClick={() =>
+                                  setCercaniasConfig((prev) => ({
+                                    ...prev,
+                                    nextStopLang: opt.val,
+                                  }))
+                                }
+                                className={`cursor-pointer rounded px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                                  (cercaniasConfig.nextStopLang ?? 'en') === opt.val
+                                    ? 'bg-[#8E2525] text-white'
+                                    : 'text-neutral-600 hover:text-neutral-900'
+                                }`}
+                              >
+                                {opt.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        <label className="inline-flex items-center gap-2 text-xs text-neutral-700 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(cercaniasConfig.showThermometerOnNextStop)}
+                            onChange={(e) =>
+                              setCercaniasConfig((prev) => ({
+                                ...prev,
+                                showThermometerOnNextStop: e.target.checked,
+                              }))
+                            }
+                            className="h-3.5 w-3.5 accent-[#8E2525] cursor-pointer"
+                          />
+                          <span>
+                            Mostrar termómetro inferior en Próxima estación (si está desmarcado muestra franja gris y blanco como el Civia real)
+                          </span>
+                        </label>
+                      </div>
+                    )}
+
+                    {cercaniasConfig.bannerMode === 'custom' && (
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div>
+                          <label
+                            htmlFor="cercanias-custom-label"
+                            className="block text-xs font-semibold uppercase tracking-wide text-neutral-500 mb-1"
+                          >
+                            Etiqueta superior
+                          </label>
+                          <input
+                            id="cercanias-custom-label"
+                            type="text"
+                            value={cercaniasConfig.customBannerLabel}
+                            onChange={(e) =>
+                              setCercaniasConfig((prev) => ({
+                                ...prev,
+                                customBannerLabel: e.target.value,
+                              }))
+                            }
+                            placeholder="AVISO:"
+                            className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 uppercase focus:border-[#8E2525] focus:outline-none"
+                          />
+                        </div>
+                        <div>
+                          <label
+                            htmlFor="cercanias-custom-value"
+                            className="block text-xs font-semibold uppercase tracking-wide text-neutral-500 mb-1"
+                          >
+                            Texto principal
+                          </label>
+                          <input
+                            id="cercanias-custom-value"
+                            type="text"
+                            value={cercaniasConfig.customBannerValue}
+                            onChange={(e) =>
+                              setCercaniasConfig((prev) => ({
+                                ...prev,
+                                customBannerValue: e.target.value,
+                              }))
+                            }
+                            placeholder="FINAL DE TRAYECTO"
+                            className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm font-semibold text-neutral-900 uppercase focus:border-[#8E2525] focus:outline-none"
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                      <div>
+                        <span className="block text-xs font-semibold uppercase tracking-wide text-neutral-500 mb-1.5">
+                          Idioma de rótulos
+                        </span>
+                        <div className="inline-flex flex-wrap rounded-md border border-neutral-200 bg-white p-0.5">
+                          {(
+                            [
+                              { val: 'alternate', label: 'ES / VAL' },
+                              { val: 'trilingual', label: 'ES / VAL / EN' },
+                              { val: 'es', label: 'Solo ES' },
+                              { val: 'val', label: 'Solo VAL' },
+                              { val: 'en', label: 'Solo EN' },
+                            ] as { val: CercaniasBilingualMode; label: string }[]
+                          ).map((opt) => (
+                            <button
+                              key={opt.val}
+                              type="button"
+                              onClick={() =>
+                                setCercaniasConfig((prev) => ({
+                                  ...prev,
+                                  bilingualMode: opt.val,
+                                }))
+                              }
+                              className={`cursor-pointer rounded px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                                cercaniasConfig.bilingualMode === opt.val
+                                  ? 'bg-neutral-900 text-white'
+                                  : 'text-neutral-600 hover:text-neutral-900'
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <label className="inline-flex items-center gap-2 text-xs font-medium text-neutral-700 cursor-pointer pt-4">
+                        <input
+                          type="checkbox"
+                          checked={cercaniasConfig.lcdTint}
+                          onChange={(e) =>
+                            setCercaniasConfig((prev) => ({
+                              ...prev,
+                              lcdTint: e.target.checked,
+                            }))
+                          }
+                          className="h-4 w-4 accent-[#58A7E5] cursor-pointer"
+                        />
+                        <span>Tono azulado pantalla LCD</span>
+                      </label>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Columna derecha: Esquina superior derecha y ritmo */}
+                <div className="space-y-4 lg:col-span-5">
+                  <div className="rounded-lg border border-neutral-200 bg-neutral-50/60 p-4 space-y-4">
+                    <span className="block text-xs font-semibold uppercase tracking-wide text-neutral-500">
+                      Esquina superior derecha
+                    </span>
+
+                    <div className="inline-flex flex-wrap rounded-md border border-neutral-200 bg-white p-0.5">
+                      {(
+                        [
+                          { val: 'alternate', label: 'Alternar Temp / Hora' },
+                          { val: 'temp', label: 'Solo Temp' },
+                          { val: 'clock', label: 'Solo Hora' },
+                          { val: 'custom', label: 'Libre' },
+                        ] as { val: CercaniasRightCornerMode; label: string }[]
+                      ).map((opt) => (
+                        <button
+                          key={opt.val}
+                          type="button"
+                          onClick={() =>
+                            setCercaniasConfig((prev) => ({
+                              ...prev,
+                              rightCornerMode: opt.val,
+                            }))
+                          }
+                          className={`cursor-pointer rounded px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                            cercaniasConfig.rightCornerMode === opt.val
+                              ? 'bg-[#58A7E5] text-white'
+                              : 'text-neutral-600 hover:text-neutral-900'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    {cercaniasConfig.rightCornerMode === 'custom' && (
+                      <div>
+                        <label
+                          htmlFor="cercanias-right-custom"
+                          className="block text-xs font-semibold uppercase tracking-wide text-neutral-500 mb-1.5"
+                        >
+                          Texto esquina derecha
+                        </label>
+                        <input
+                          id="cercanias-right-custom"
+                          type="text"
+                          value={cercaniasConfig.rightCornerCustomText || ''}
+                          onChange={(e) =>
+                            setCercaniasConfig((prev) => ({
+                              ...prev,
+                              rightCornerCustomText: e.target.value,
+                            }))
+                          }
+                          placeholder="Ej: 17°C, :Y, COCHE 2"
+                          className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm font-medium text-neutral-900 focus:border-[#58A7E5] focus:outline-none"
+                        />
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div>
+                        <label
+                          htmlFor="cercanias-temp"
+                          className="block text-xs font-semibold uppercase tracking-wide text-neutral-500 mb-1.5"
+                        >
+                          Temperatura
+                        </label>
+                        <input
+                          id="cercanias-temp"
+                          type="text"
+                          value={cercaniasConfig.temperatureText}
+                          onChange={(e) =>
+                            setCercaniasConfig((prev) => ({
+                              ...prev,
+                              temperatureText: e.target.value,
+                            }))
+                          }
+                          placeholder="17°C"
+                          className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm font-medium text-neutral-900 font-mono-tabular focus:border-[#58A7E5] focus:outline-none"
+                        />
+                      </div>
+
+                      <div>
+                        <div className="flex items-center justify-between mb-1.5">
+                          <label
+                            htmlFor="cercanias-clock"
+                            className="text-xs font-semibold uppercase tracking-wide text-neutral-500"
+                          >
+                            Hora
+                          </label>
+                          <label className="inline-flex items-center gap-1.5 text-xs text-neutral-600 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={cercaniasConfig.useLiveClock}
+                              onChange={(e) =>
+                                setCercaniasConfig((prev) => ({
+                                  ...prev,
+                                  useLiveClock: e.target.checked,
+                                }))
+                              }
+                              className="h-3.5 w-3.5 accent-[#58A7E5] cursor-pointer"
+                            />
+                            <span>Actual</span>
+                          </label>
+                        </div>
+                        <input
+                          id="cercanias-clock"
+                          type="text"
+                          value={cercaniasConfig.clockText}
+                          disabled={cercaniasConfig.useLiveClock}
+                          onChange={(e) =>
+                            setCercaniasConfig((prev) => ({
+                              ...prev,
+                              clockText: e.target.value,
+                            }))
+                          }
+                          placeholder="17:35"
+                          className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm font-medium text-neutral-900 font-mono-tabular disabled:bg-neutral-100 disabled:text-neutral-400 focus:border-[#58A7E5] focus:outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    <label className="inline-flex items-center gap-2 text-xs text-neutral-600 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={cercaniasConfig.blinkClockColon}
+                        onChange={(e) =>
+                          setCercaniasConfig((prev) => ({
+                            ...prev,
+                            blinkClockColon: e.target.checked,
+                          }))
+                        }
+                        className="h-3.5 w-3.5 accent-[#58A7E5] cursor-pointer"
+                      />
+                      <span>Parpadeo de los dos puntos del reloj</span>
+                    </label>
+
+                    <div className="pt-2 border-t border-neutral-200 flex items-center justify-between gap-3">
+                      <label
+                        htmlFor="cercanias-speed"
+                        className="text-xs font-medium text-neutral-700"
+                      >
+                        Duración por página
+                      </label>
+                      <div className="flex items-center gap-2">
+                        <input
+                          id="cercanias-speed"
+                          type="range"
+                          min={2}
+                          max={10}
+                          step={1}
+                          value={cercaniasConfig.pageDurationSec}
+                          onChange={(e) =>
+                            setCercaniasConfig((prev) => ({
+                              ...prev,
+                              pageDurationSec: Number(e.target.value),
+                            }))
+                          }
+                          className="w-24 accent-[#8E2525] cursor-pointer"
+                        />
+                        <span className="font-mono-tabular text-xs font-medium text-neutral-700 w-8 text-right">
+                          {cercaniasConfig.pageDurationSec}s
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Personalización completa de cabecera superior y colores */}
+              <div className="rounded-lg border border-neutral-200 bg-neutral-50/60 p-4 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-200 pb-3">
+                  <div>
+                    <span className="block text-xs font-semibold uppercase tracking-wide text-neutral-600">
+                      Cabecera superior, colores y tipografía
+                    </span>
+                    <p className="text-xs text-neutral-500 mt-0.5">
+                      Personaliza los textos y colores de cada zona de la pantalla (barra superior, franja central y termómetro).
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setCercaniasConfig((prev) => ({
+                        ...prev,
+                        headerLabelOverride: undefined,
+                        headerValueOverride: undefined,
+                        headerBgColor: undefined,
+                        headerLineBgColor: undefined,
+                        headerRightBgColor: undefined,
+                        headerTextColor: undefined,
+                        headerLineTextColor: undefined,
+                        headerDividerColor: undefined,
+                        headerDividerWidth: 2,
+                        bannerBgColor: undefined,
+                        bannerTextColor: undefined,
+                        thermometerColor: undefined,
+                        bottomBgColor: undefined,
+                        bottomTextColor: undefined,
+                        frameSquareColor: undefined,
+                        fontFamily: 'jakarta',
+                      }))
+                    }
+                    className="cursor-pointer rounded-md border border-neutral-300 bg-white px-2.5 py-1 text-xs font-medium text-neutral-700 hover:bg-neutral-100"
+                  >
+                    Restablecer colores
+                  </button>
+                </div>
+
+                {/* Textos independientes de cabecera y divisorias */}
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <div>
+                    <label
+                      htmlFor="cercanias-header-label-ov"
+                      className="block text-xs font-semibold uppercase tracking-wide text-neutral-500 mb-1"
+                    >
+                      Rótulo cabecera (opcional)
+                    </label>
+                    <input
+                      id="cercanias-header-label-ov"
+                      type="text"
+                      value={cercaniasConfig.headerLabelOverride || ''}
+                      onChange={(e) =>
+                        setCercaniasConfig((prev) => ({
+                          ...prev,
+                          headerLabelOverride: e.target.value,
+                        }))
+                      }
+                      placeholder="Auto (DESTINO:)"
+                      className="w-full rounded-md border border-neutral-300 bg-white px-3 py-1.5 text-sm text-neutral-900 uppercase focus:border-[#58A7E5] focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="cercanias-header-val-ov"
+                      className="block text-xs font-semibold uppercase tracking-wide text-neutral-500 mb-1"
+                    >
+                      Destino cabecera (opcional)
+                    </label>
+                    <input
+                      id="cercanias-header-val-ov"
+                      type="text"
+                      value={cercaniasConfig.headerValueOverride || ''}
+                      onChange={(e) =>
+                        setCercaniasConfig((prev) => ({
+                          ...prev,
+                          headerValueOverride: e.target.value,
+                        }))
+                      }
+                      placeholder="Auto (igual que destino)"
+                      className="w-full rounded-md border border-neutral-300 bg-white px-3 py-1.5 text-sm font-semibold text-neutral-900 uppercase focus:border-[#58A7E5] focus:outline-none"
+                    />
+                  </div>
+                  <div className="rounded-md border border-neutral-200 bg-white px-3 py-2 flex flex-col justify-center">
+                    <div className="flex items-center justify-between text-xs mb-1">
+                      <label
+                        htmlFor="cercanias-divider-w"
+                        className="font-medium text-neutral-700"
+                      >
+                        Líneas divisorias
+                      </label>
+                      <span className="font-mono-tabular text-neutral-600">
+                        {cercaniasConfig.headerDividerWidth ?? 2} px
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="color"
+                        aria-label="Color de líneas divisorias de cabecera"
+                        disabled={(cercaniasConfig.headerDividerWidth ?? 2) === 0}
+                        value={cercaniasConfig.headerDividerColor || '#1F2937'}
+                        onChange={(e) =>
+                          setCercaniasConfig((prev) => ({
+                            ...prev,
+                            headerDividerColor: e.target.value,
+                          }))
+                        }
+                        className="h-6 w-8 shrink-0 cursor-pointer rounded border border-neutral-300 bg-white p-0.5 disabled:opacity-40"
+                      />
+                      <input
+                        id="cercanias-divider-w"
+                        type="range"
+                        min={0}
+                        max={6}
+                        step={1}
+                        value={cercaniasConfig.headerDividerWidth ?? 2}
+                        onChange={(e) =>
+                          setCercaniasConfig((prev) => ({
+                            ...prev,
+                            headerDividerWidth: Number(e.target.value),
+                          }))
+                        }
+                        className="w-full accent-[#58A7E5] cursor-pointer"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Paleta rápida para cabecera */}
+                <div className="flex flex-wrap items-center gap-2 rounded-md border border-neutral-200 bg-white px-3 py-2.5">
+                  <span className="text-xs font-medium text-neutral-700 mr-1">
+                    Color rápido cabecera:
+                  </span>
+                  {[
+                    { label: 'C1 Celeste clásico', color: '#58A7E5' },
+                    { label: 'Azul Cercanías', color: '#2187E7' },
+                    { label: 'C2 Naranja', color: '#F39347' },
+                    { label: 'C2 Dorado', color: '#D49E1A' },
+                    { label: 'C3 Morado', color: '#9C3D95' },
+                    { label: 'C4 Añil', color: '#2D3FA0' },
+                    { label: 'C5 Rojo', color: '#E53935' },
+                    { label: 'C6 Verde', color: '#2B9348' },
+                    { label: 'Oscuro', color: '#1F2937' },
+                  ].map((swatch) => (
+                    <button
+                      key={swatch.color}
+                      type="button"
+                      title={swatch.label}
+                      aria-label={swatch.label}
+                      onClick={() =>
+                        setCercaniasConfig((prev) => ({
+                          ...prev,
+                          headerBgColor: swatch.color,
+                        }))
+                      }
+                      className={`h-6 w-6 cursor-pointer rounded-full border transition-transform ${
+                        (cercaniasConfig.headerBgColor || '#58A7E5').toLowerCase() ===
+                        swatch.color.toLowerCase()
+                          ? 'scale-110 border-neutral-900 ring-2 ring-neutral-900/20'
+                          : 'border-neutral-300'
+                      }`}
+                      style={{ backgroundColor: swatch.color }}
+                    />
+                  ))}
+                </div>
+
+                {/* Selectores de color de toda la pantalla */}
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+                  <div className="rounded-md border border-neutral-200 bg-white p-2.5 space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-medium text-neutral-700">
+                        Fondo cabecera
+                      </span>
+                      {cercaniasConfig.headerBgColor && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setCercaniasConfig((prev) => ({
+                              ...prev,
+                              headerBgColor: undefined,
+                            }))
+                          }
+                          className="cursor-pointer text-[10px] text-neutral-500 hover:text-neutral-900"
+                        >
+                          Auto
+                        </button>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="color"
+                        aria-label="Color fondo cabecera"
+                        value={cercaniasConfig.headerBgColor || '#58A7E5'}
+                        onChange={(e) =>
+                          setCercaniasConfig((prev) => ({
+                            ...prev,
+                            headerBgColor: e.target.value,
+                          }))
+                        }
+                        className="h-7 w-9 cursor-pointer rounded border border-neutral-300 bg-white p-0.5"
+                      />
+                      <span className="font-mono-tabular text-[11px] text-neutral-500 truncate">
+                        {cercaniasConfig.headerBgColor || '#58A7E5'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="rounded-md border border-neutral-200 bg-white p-2.5 space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-medium text-neutral-700">
+                        Celda línea (C1)
+                      </span>
+                      {cercaniasConfig.headerLineBgColor && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setCercaniasConfig((prev) => ({
+                              ...prev,
+                              headerLineBgColor: undefined,
+                            }))
+                          }
+                          className="cursor-pointer text-[10px] text-neutral-500 hover:text-neutral-900"
+                        >
+                          Igual
+                        </button>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="color"
+                        aria-label="Color fondo celda línea"
+                        value={
+                          cercaniasConfig.headerLineBgColor ||
+                          cercaniasConfig.headerBgColor ||
+                          '#58A7E5'
+                        }
+                        onChange={(e) =>
+                          setCercaniasConfig((prev) => ({
+                            ...prev,
+                            headerLineBgColor: e.target.value,
+                          }))
+                        }
+                        className="h-7 w-9 cursor-pointer rounded border border-neutral-300 bg-white p-0.5"
+                      />
+                      <span className="font-mono-tabular text-[11px] text-neutral-500 truncate">
+                        {cercaniasConfig.headerLineBgColor || 'Igual'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="rounded-md border border-neutral-200 bg-white p-2.5 space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-medium text-neutral-700">
+                        Celda derecha
+                      </span>
+                      {cercaniasConfig.headerRightBgColor && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setCercaniasConfig((prev) => ({
+                              ...prev,
+                              headerRightBgColor: undefined,
+                            }))
+                          }
+                          className="cursor-pointer text-[10px] text-neutral-500 hover:text-neutral-900"
+                        >
+                          Igual
+                        </button>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="color"
+                        aria-label="Color fondo celda derecha"
+                        value={
+                          cercaniasConfig.headerRightBgColor ||
+                          cercaniasConfig.headerBgColor ||
+                          '#58A7E5'
+                        }
+                        onChange={(e) =>
+                          setCercaniasConfig((prev) => ({
+                            ...prev,
+                            headerRightBgColor: e.target.value,
+                          }))
+                        }
+                        className="h-7 w-9 cursor-pointer rounded border border-neutral-300 bg-white p-0.5"
+                      />
+                      <span className="font-mono-tabular text-[11px] text-neutral-500 truncate">
+                        {cercaniasConfig.headerRightBgColor || 'Igual'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="rounded-md border border-neutral-200 bg-white p-2.5 space-y-1.5">
+                    <span className="block text-[11px] font-medium text-neutral-700">
+                      Texto cabecera
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="color"
+                        aria-label="Color texto cabecera"
+                        value={cercaniasConfig.headerTextColor || '#FFFFFF'}
+                        onChange={(e) =>
+                          setCercaniasConfig((prev) => ({
+                            ...prev,
+                            headerTextColor: e.target.value,
+                          }))
+                        }
+                        className="h-7 w-9 cursor-pointer rounded border border-neutral-300 bg-white p-0.5"
+                      />
+                      <span className="font-mono-tabular text-[11px] text-neutral-500 truncate">
+                        {cercaniasConfig.headerTextColor || '#FFFFFF'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="rounded-md border border-neutral-200 bg-white p-2.5 space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-medium text-neutral-700">
+                        Texto línea (C1)
+                      </span>
+                      {cercaniasConfig.headerLineTextColor && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setCercaniasConfig((prev) => ({
+                              ...prev,
+                              headerLineTextColor: undefined,
+                            }))
+                          }
+                          className="cursor-pointer text-[10px] text-neutral-500 hover:text-neutral-900"
+                        >
+                          Igual
+                        </button>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="color"
+                        aria-label="Color texto línea"
+                        value={
+                          cercaniasConfig.headerLineTextColor ||
+                          cercaniasConfig.headerTextColor ||
+                          '#FFFFFF'
+                        }
+                        onChange={(e) =>
+                          setCercaniasConfig((prev) => ({
+                            ...prev,
+                            headerLineTextColor: e.target.value,
+                          }))
+                        }
+                        className="h-7 w-9 cursor-pointer rounded border border-neutral-300 bg-white p-0.5"
+                      />
+                      <span className="font-mono-tabular text-[11px] text-neutral-500 truncate">
+                        {cercaniasConfig.headerLineTextColor || 'Igual'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="rounded-md border border-neutral-200 bg-white p-2.5 space-y-1.5">
+                    <span className="block text-[11px] font-medium text-neutral-700">
+                      Fondo franja central
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="color"
+                        aria-label="Color fondo franja central"
+                        value={cercaniasConfig.bannerBgColor || '#8E2525'}
+                        onChange={(e) =>
+                          setCercaniasConfig((prev) => ({
+                            ...prev,
+                            bannerBgColor: e.target.value,
+                          }))
+                        }
+                        className="h-7 w-9 cursor-pointer rounded border border-neutral-300 bg-white p-0.5"
+                      />
+                      <span className="font-mono-tabular text-[11px] text-neutral-500 truncate">
+                        {cercaniasConfig.bannerBgColor || '#8E2525'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="rounded-md border border-neutral-200 bg-white p-2.5 space-y-1.5">
+                    <span className="block text-[11px] font-medium text-neutral-700">
+                      Texto franja central
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="color"
+                        aria-label="Color texto franja central"
+                        value={cercaniasConfig.bannerTextColor || '#FFFFFF'}
+                        onChange={(e) =>
+                          setCercaniasConfig((prev) => ({
+                            ...prev,
+                            bannerTextColor: e.target.value,
+                          }))
+                        }
+                        className="h-7 w-9 cursor-pointer rounded border border-neutral-300 bg-white p-0.5"
+                      />
+                      <span className="font-mono-tabular text-[11px] text-neutral-500 truncate">
+                        {cercaniasConfig.bannerTextColor || '#FFFFFF'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="rounded-md border border-neutral-200 bg-white p-2.5 space-y-1.5">
+                    <span className="block text-[11px] font-medium text-neutral-700">
+                      Barra termómetro
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="color"
+                        aria-label="Color barra termómetro"
+                        value={cercaniasConfig.thermometerColor || '#F59E0B'}
+                        onChange={(e) =>
+                          setCercaniasConfig((prev) => ({
+                            ...prev,
+                            thermometerColor: e.target.value,
+                          }))
+                        }
+                        className="h-7 w-9 cursor-pointer rounded border border-neutral-300 bg-white p-0.5"
+                      />
+                      <span className="font-mono-tabular text-[11px] text-neutral-500 truncate">
+                        {cercaniasConfig.thermometerColor || '#F59E0B'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="rounded-md border border-neutral-200 bg-white p-2.5 space-y-1.5">
+                    <span className="block text-[11px] font-medium text-neutral-700">
+                      Cuadro marcador
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="color"
+                        aria-label="Color cuadro marcador"
+                        value={cercaniasConfig.frameSquareColor || '#000000'}
+                        onChange={(e) =>
+                          setCercaniasConfig((prev) => ({
+                            ...prev,
+                            frameSquareColor: e.target.value,
+                          }))
+                        }
+                        className="h-7 w-9 cursor-pointer rounded border border-neutral-300 bg-white p-0.5"
+                      />
+                      <span className="font-mono-tabular text-[11px] text-neutral-500 truncate">
+                        {cercaniasConfig.frameSquareColor || '#000000'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="rounded-md border border-neutral-200 bg-white p-2.5 space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-medium text-neutral-700">
+                        Fondo inferior
+                      </span>
+                      {cercaniasConfig.bottomBgColor && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setCercaniasConfig((prev) => ({
+                              ...prev,
+                              bottomBgColor: undefined,
+                            }))
+                          }
+                          className="cursor-pointer text-[10px] text-neutral-500 hover:text-neutral-900"
+                        >
+                          Auto
+                        </button>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="color"
+                        aria-label="Color fondo inferior"
+                        value={
+                          cercaniasConfig.bottomBgColor ||
+                          (cercaniasConfig.lcdTint ? '#AFC5DC' : '#FFFFFF')
+                        }
+                        onChange={(e) =>
+                          setCercaniasConfig((prev) => ({
+                            ...prev,
+                            bottomBgColor: e.target.value,
+                          }))
+                        }
+                        className="h-7 w-9 cursor-pointer rounded border border-neutral-300 bg-white p-0.5"
+                      />
+                      <span className="font-mono-tabular text-[11px] text-neutral-500 truncate">
+                        {cercaniasConfig.bottomBgColor || 'Auto'}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-4 border-t border-neutral-200 pt-3">
+                  <div className="flex items-center gap-2.5">
+                    <span className="text-xs font-medium text-neutral-700">
+                      Texto paradas:
+                    </span>
+                    <input
+                      type="color"
+                      aria-label="Color texto de paradas"
+                      value={cercaniasConfig.bottomTextColor || '#111827'}
+                      onChange={(e) =>
+                        setCercaniasConfig((prev) => ({
+                          ...prev,
+                          bottomTextColor: e.target.value,
+                        }))
+                      }
+                      className="h-7 w-9 cursor-pointer rounded border border-neutral-300 bg-white p-0.5"
+                    />
+                  </div>
+
+                  <div className="flex items-center gap-2.5">
+                    <span className="text-xs font-medium text-neutral-700">
+                      Tipografía:
+                    </span>
+                    <div className="inline-flex rounded-md border border-neutral-200 bg-white p-0.5 text-xs">
+                      {(
+                        [
+                          { val: 'jakarta', label: 'Jakarta' },
+                          { val: 'inter', label: 'Inter' },
+                          { val: 'arial', label: 'Arial' },
+                        ] as { val: CercaniasFontFamily; label: string }[]
+                      ).map((opt) => (
+                        <button
+                          key={opt.val}
+                          type="button"
+                          onClick={() =>
+                            setCercaniasConfig((prev) => ({
+                              ...prev,
+                              fontFamily: opt.val,
+                            }))
+                          }
+                          className={`cursor-pointer rounded px-2.5 py-1 font-medium transition-colors ${
+                            (cercaniasConfig.fontFamily || 'jakarta') === opt.val
+                              ? 'bg-neutral-900 text-white'
+                              : 'text-neutral-600 hover:text-neutral-900'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Termómetro inferior de paradas */}
+              <div className="rounded-lg border border-neutral-200 bg-neutral-50/60 p-4 space-y-4">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <span className="block text-xs font-semibold uppercase tracking-wide text-neutral-500">
+                      Termómetro de paradas (4 visibles por página)
+                    </span>
+                    <p className="text-xs text-neutral-500 mt-0.5">
+                      Haz clic en una parada para marcarla como estación actual (recuadro negro).
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="inline-flex rounded-md border border-neutral-200 bg-white p-0.5 text-xs">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setCercaniasConfig((prev) => ({
+                            ...prev,
+                            autoPaginateStops: true,
+                          }))
+                        }
+                        className={`cursor-pointer rounded px-2.5 py-1 font-medium transition-colors whitespace-nowrap shrink-0 ${
+                          cercaniasConfig.autoPaginateStops
+                            ? 'bg-neutral-900 text-white'
+                            : 'text-neutral-600 hover:text-neutral-900'
+                        }`}
+                      >
+                        Paginación automática
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setCercaniasConfig((prev) => ({
+                            ...prev,
+                            autoPaginateStops: false,
+                          }))
+                        }
+                        className={`cursor-pointer rounded px-2.5 py-1 font-medium transition-colors whitespace-nowrap shrink-0 ${
+                          !cercaniasConfig.autoPaginateStops
+                            ? 'bg-neutral-900 text-white'
+                            : 'text-neutral-600 hover:text-neutral-900'
+                        }`}
+                      >
+                        Página fija
+                      </button>
+                    </div>
+
+                    {!cercaniasConfig.autoPaginateStops && cercaniasTotalStopPages > 1 && (
+                      <div className="inline-flex rounded-md border border-neutral-200 bg-white p-0.5 text-xs">
+                        {Array.from({ length: cercaniasTotalStopPages }).map((_, pIdx) => (
+                          <button
+                            key={pIdx}
+                            type="button"
+                            onClick={() =>
+                              setCercaniasConfig((prev) => ({
+                                ...prev,
+                                pinnedStopPage: pIdx,
+                              }))
+                            }
+                            className={`cursor-pointer rounded px-2.5 py-1 font-medium transition-colors whitespace-nowrap shrink-0 ${
+                              Math.min(
+                                cercaniasConfig.pinnedStopPage,
+                                cercaniasTotalStopPages - 1
+                              ) === pIdx
+                                ? 'bg-amber-600 text-white'
+                                : 'text-neutral-600 hover:text-neutral-900'
+                            }`}
+                          >
+                            Pág. {pIdx + 1}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-neutral-200 bg-white px-3 py-2">
+                  <label className="inline-flex items-center gap-2 text-xs font-medium text-neutral-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={cercaniasConfig.frameFinalStop !== false}
+                      onChange={(e) =>
+                        setCercaniasConfig((prev) => ({
+                          ...prev,
+                          frameFinalStop: e.target.checked,
+                        }))
+                      }
+                      className="h-3.5 w-3.5 accent-neutral-900 cursor-pointer"
+                    />
+                    <span>Cuadro negro en la última parada (ej. Gandia)</span>
+                  </label>
+                  <span className="text-[11px] text-neutral-500">
+                    También puedes fijar el cuadro negro manualmente en cualquier parada con el botón □.
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                  {cercaniasConfig.stops.map((stop, idx) => {
+                    const isCurrent = idx === cercaniasConfig.currentStopIndex;
+                    const isFinalStop =
+                      cercaniasConfig.stops.length > 1 &&
+                      idx === cercaniasConfig.stops.length - 1;
+                    const isExtraFramed =
+                      cercaniasConfig.extraFramedStops?.includes(idx) ?? false;
+                    const hasBlackFrame =
+                      isCurrent ||
+                      (cercaniasConfig.frameFinalStop !== false && isFinalStop) ||
+                      isExtraFramed;
+
+                    return (
+                      <div
+                        key={idx}
+                        className={`flex items-center gap-2 rounded-md border bg-white px-2.5 py-1.5 ${
+                          hasBlackFrame
+                            ? 'border-neutral-900 ring-1 ring-neutral-900/15'
+                            : 'border-neutral-200'
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setCercaniasConfig((prev) => ({
+                              ...prev,
+                              currentStopIndex: idx,
+                            }))
+                          }
+                          title="Marcar como estación actual"
+                          className={`h-6 w-6 shrink-0 cursor-pointer rounded text-[11px] font-bold transition-colors ${
+                            isCurrent
+                              ? 'bg-neutral-900 text-amber-400'
+                              : 'bg-neutral-100 text-neutral-500 hover:bg-neutral-200'
+                          }`}
+                        >
+                          {idx + 1}
+                        </button>
+                        <input
+                          type="text"
+                          value={stop}
+                          aria-label={`Parada ${idx + 1}`}
+                          onChange={(e) => {
+                            const nextStops = [...cercaniasConfig.stops];
+                            nextStops[idx] = e.target.value;
+                            setCercaniasConfig((prev) => ({
+                              ...prev,
+                              stops: nextStops,
+                            }));
+                          }}
+                          className="min-w-0 flex-1 bg-transparent text-xs font-semibold text-neutral-900 uppercase focus:outline-none"
+                        />
+                        {!isCurrent && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (isFinalStop && !isExtraFramed && cercaniasConfig.frameFinalStop !== false) {
+                                setCercaniasConfig((prev) => ({
+                                  ...prev,
+                                  frameFinalStop: false,
+                                }));
+                                return;
+                              }
+                              setCercaniasConfig((prev) => {
+                                const current = prev.extraFramedStops ?? [];
+                                const exists = current.includes(idx);
+                                return {
+                                  ...prev,
+                                  extraFramedStops: exists
+                                    ? current.filter((i) => i !== idx)
+                                    : [...current, idx],
+                                };
+                              });
+                            }}
+                            title={
+                              hasBlackFrame
+                                ? 'Quitar cuadro negro de esta parada'
+                                : 'Mostrar cuadro negro en esta parada'
+                            }
+                            className={`cursor-pointer rounded border px-1.5 py-0.5 text-[10px] font-bold transition-colors shrink-0 ${
+                              hasBlackFrame
+                                ? 'border-neutral-900 bg-neutral-900 text-amber-400'
+                                : 'border-neutral-200 bg-neutral-50 text-neutral-500 hover:border-neutral-400 hover:text-neutral-800'
+                            }`}
+                          >
+                            □
+                          </button>
+                        )}
+                        {cercaniasConfig.stops.length > 2 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const nextStops = cercaniasConfig.stops.filter(
+                                (_, i) => i !== idx
+                              );
+                              setCercaniasConfig((prev) => ({
+                                ...prev,
+                                stops: nextStops,
+                                currentStopIndex: Math.min(
+                                  prev.currentStopIndex,
+                                  Math.max(0, nextStops.length - 1)
+                                ),
+                                extraFramedStops: (prev.extraFramedStops ?? [])
+                                  .filter((i) => i !== idx)
+                                  .map((i) => (i > idx ? i - 1 : i)),
+                              }));
+                            }}
+                            aria-label={`Eliminar parada ${stop}`}
+                            className="cursor-pointer rounded p-1 text-neutral-400 hover:bg-red-50 hover:text-red-600"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setCercaniasConfig((prev) => ({
+                        ...prev,
+                        stops: [...prev.stops, 'NUEVA EST.'],
+                      }))
+                    }
+                    className="inline-flex min-h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-md border border-dashed border-neutral-300 bg-white px-3 py-1.5 text-xs font-medium text-neutral-600 hover:border-neutral-400 hover:text-neutral-900"
+                  >
+                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Añadir parada</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* RENFE CERCANÍAS STATION SIGNAGE WORKSPACE */}
+          {system === 'renfe-cartel' && (
+            <div className="space-y-6">
+              {/* Quick Presets */}
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-neutral-200 pb-4">
+                <div>
+                  <h2 className="text-base font-semibold text-neutral-900">
+                    Cartelería de estación · Renfe Cercanías
+                  </h2>
+                  <p className="text-xs text-neutral-500 mt-0.5">
+                    Personaliza completamente textos, colores, tamaño del cartel, fuente, alineación, flechas y bordes.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {RENFE_STATION_SIGN_PRESETS.map((preset) => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() =>
+                        setRenfeSignConfig((prev) => ({
+                          ...prev,
+                          customBgColor: undefined,
+                          customBgColor2: undefined,
+                          customTextColor: undefined,
+                          ...preset.config,
+                        }))
+                      }
+                      className="cursor-pointer rounded-md border border-neutral-200 bg-neutral-50 px-2.5 py-1.5 text-xs font-medium text-neutral-700 transition-colors hover:border-neutral-400 hover:bg-neutral-100 whitespace-nowrap shrink-0"
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Selector de tipo de cartel */}
+              <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-neutral-200 bg-neutral-50/70 p-4">
+                <div>
+                  <span className="block text-xs font-semibold uppercase tracking-wide text-neutral-500 mb-1.5">
+                    Tipo de cartel
+                  </span>
+                  <div className="inline-flex flex-wrap rounded-md border border-neutral-200 bg-white p-0.5">
+                    {(
+                      [
+                        { val: 'lines', label: 'Blanco · Líneas' },
+                        { val: 'badges', label: 'Blanco · Pastillas' },
+                        { val: 'station', label: 'Rojo · Estación' },
+                        { val: 'split', label: 'Mixto Rojo + Blanco' },
+                        { val: 'wayfinding', label: 'Gris · Salida' },
+                      ] as { val: RenfeSignKind; label: string }[]
+                    ).map((opt) => (
+                      <button
+                        key={opt.val}
+                        type="button"
+                        onClick={() =>
+                          setRenfeSignConfig((prev) => ({
+                            ...prev,
+                            signKind: opt.val,
+                          }))
+                        }
+                        className={`cursor-pointer rounded px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                          renfeSignConfig.signKind === opt.val
+                            ? 'bg-[#EE3228] text-white'
+                            : 'text-neutral-600 hover:text-neutral-900'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {renfeSignConfig.signKind !== 'station' &&
+                  renfeSignConfig.signKind !== 'split' && (
+                  <label className="inline-flex items-center gap-2 text-xs font-medium text-neutral-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={renfeSignConfig.redSideCaps}
+                      onChange={(e) =>
+                        setRenfeSignConfig((prev) => ({
+                          ...prev,
+                          redSideCaps: e.target.checked,
+                        }))
+                      }
+                      className="h-4 w-4 accent-[#EE3228] cursor-pointer"
+                    />
+                    <span>Franjas laterales Cercanías</span>
+                  </label>
+                )}
+              </div>
+
+              {/* Editor para Cartel blanco de líneas */}
+              {renfeSignConfig.signKind === 'lines' && (
+                <div className="space-y-4 rounded-lg border border-neutral-200 bg-neutral-50/60 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <span className="text-xs font-semibold uppercase tracking-wide text-neutral-500">
+                      Líneas y destinos (hasta 4 filas)
+                    </span>
+
+                    <div className="flex flex-wrap items-center gap-3">
+                      <div className="inline-flex rounded-md border border-neutral-200 bg-white p-0.5 text-xs">
+                        {(
+                          [
+                            { val: 'left', label: 'Izquierda' },
+                            { val: 'center', label: 'Centrado' },
+                            { val: 'right', label: 'Derecha' },
+                          ] as { val: RenfeSignAlign; label: string }[]
+                        ).map((opt) => (
+                          <button
+                            key={opt.val}
+                            type="button"
+                            onClick={() =>
+                              setRenfeSignConfig((prev) => ({
+                                ...prev,
+                                linesAlign: opt.val,
+                              }))
+                            }
+                            className={`cursor-pointer rounded px-2.5 py-1 font-medium transition-colors ${
+                              renfeSignConfig.linesAlign === opt.val
+                                ? 'bg-neutral-900 text-white'
+                                : 'text-neutral-600 hover:text-neutral-900'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+
+                      <div className="inline-flex rounded-md border border-neutral-200 bg-white p-0.5 text-xs">
+                        {(
+                          [
+                            { val: 'none', label: 'Sin flecha' },
+                            { val: 'left', label: '←' },
+                            { val: 'right', label: '→' },
+                          ] as { val: RenfeSignArrow; label: string }[]
+                        ).map((opt) => (
+                          <button
+                            key={opt.val}
+                            type="button"
+                            onClick={() =>
+                              setRenfeSignConfig((prev) => ({
+                                ...prev,
+                                linesArrow: opt.val,
+                              }))
+                            }
+                            className={`cursor-pointer rounded px-2.5 py-1 font-medium transition-colors ${
+                              renfeSignConfig.linesArrow === opt.val
+                                ? 'bg-neutral-900 text-white'
+                                : 'text-neutral-600 hover:text-neutral-900'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    {renfeSignConfig.lines.map((row, idx) => (
+                      <div
+                        key={row.id}
+                        className="flex flex-col gap-2.5 rounded-md border border-neutral-200 bg-white p-3 sm:flex-row sm:items-center"
+                      >
+                        <input
+                          type="text"
+                          value={row.lineCode}
+                          aria-label={`Línea fila ${idx + 1}`}
+                          onChange={(e) => {
+                            const next = [...renfeSignConfig.lines];
+                            next[idx] = { ...row, lineCode: e.target.value };
+                            setRenfeSignConfig((prev) => ({ ...prev, lines: next }));
+                          }}
+                          placeholder="C-1"
+                          className="w-full sm:w-24 rounded-md border border-neutral-300 px-3 py-1.5 text-sm font-bold text-neutral-900 focus:border-[#EE3228] focus:outline-none"
+                        />
+                        <input
+                          type="text"
+                          value={row.destination}
+                          aria-label={`Destino fila ${idx + 1}`}
+                          onChange={(e) => {
+                            const next = [...renfeSignConfig.lines];
+                            next[idx] = { ...row, destination: e.target.value };
+                            setRenfeSignConfig((prev) => ({ ...prev, lines: next }));
+                          }}
+                          placeholder="València Nord"
+                          className="flex-1 rounded-md border border-neutral-300 px-3 py-1.5 text-sm font-medium text-neutral-900 focus:border-[#EE3228] focus:outline-none"
+                        />
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {CERCANIAS_LINE_COLOR_PRESETS.map((swatch) => (
+                            <button
+                              key={swatch.color}
+                              type="button"
+                              title={swatch.label}
+                              aria-label={swatch.label}
+                              onClick={() => {
+                                const next = [...renfeSignConfig.lines];
+                                next[idx] = { ...row, color: swatch.color };
+                                setRenfeSignConfig((prev) => ({ ...prev, lines: next }));
+                              }}
+                              className={`h-6 w-6 cursor-pointer rounded-full border transition-transform ${
+                                row.color.toLowerCase() === swatch.color.toLowerCase()
+                                  ? 'scale-110 border-neutral-900 ring-2 ring-neutral-900/20'
+                                  : 'border-neutral-300'
+                              }`}
+                              style={{ backgroundColor: swatch.color }}
+                            />
+                          ))}
+                          <input
+                            type="color"
+                            value={row.color}
+                            aria-label={`Color personalizado fila ${idx + 1}`}
+                            onChange={(e) => {
+                              const next = [...renfeSignConfig.lines];
+                              next[idx] = { ...row, color: e.target.value };
+                              setRenfeSignConfig((prev) => ({ ...prev, lines: next }));
+                            }}
+                            className="h-7 w-7 cursor-pointer rounded border border-neutral-300 bg-white p-0.5"
+                          />
+                          {renfeSignConfig.lines.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setRenfeSignConfig((prev) => ({
+                                  ...prev,
+                                  lines: prev.lines.filter((_, i) => i !== idx),
+                                }))
+                              }
+                              aria-label="Eliminar fila"
+                              className="cursor-pointer rounded p-1.5 text-neutral-400 hover:bg-red-50 hover:text-red-600"
+                            >
+                              <Trash2 className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+
+                    {renfeSignConfig.lines.length < 4 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setRenfeSignConfig((prev) => ({
+                            ...prev,
+                            lines: [
+                              ...prev.lines,
+                              {
+                                id: `l-${Date.now()}`,
+                                lineCode: `C-${prev.lines.length + 1}`,
+                                destination: 'València Nord',
+                                color:
+                                  CERCANIAS_LINE_COLOR_PRESETS[
+                                    prev.lines.length %
+                                      CERCANIAS_LINE_COLOR_PRESETS.length
+                                  ].color,
+                              },
+                            ],
+                          }))
+                        }
+                        className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-md border border-dashed border-neutral-300 bg-white px-3.5 py-1.5 text-xs font-medium text-neutral-600 hover:border-neutral-400 hover:text-neutral-900"
+                      >
+                        <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Añadir línea</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Editor para Cartel blanco con pastillas ovaladas ([C-1][C-2] València Nord) */}
+              {renfeSignConfig.signKind === 'badges' && (
+                <div className="space-y-4 rounded-lg border border-neutral-200 bg-neutral-50/60 p-4">
+                  <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+                    <div>
+                      <label
+                        htmlFor="renfe-badges-dest"
+                        className="block text-xs font-semibold uppercase tracking-wide text-neutral-500 mb-1.5"
+                      >
+                        Destino común
+                      </label>
+                      <input
+                        id="renfe-badges-dest"
+                        type="text"
+                        value={renfeSignConfig.badgesDestination}
+                        onChange={(e) =>
+                          setRenfeSignConfig((prev) => ({
+                            ...prev,
+                            badgesDestination: e.target.value,
+                          }))
+                        }
+                        placeholder="València Nord"
+                        className="w-full rounded-md border border-neutral-300 bg-white px-3.5 py-2 text-sm font-semibold text-neutral-900 focus:border-[#EE3228] focus:outline-none"
+                      />
+                    </div>
+
+                    <div>
+                      <span className="block text-xs font-semibold uppercase tracking-wide text-neutral-500 mb-1.5">
+                        Alineación
+                      </span>
+                      <div className="inline-flex rounded-md border border-neutral-200 bg-white p-0.5 text-xs">
+                        {(
+                          [
+                            { val: 'left', label: 'Izquierda' },
+                            { val: 'center', label: 'Centrado' },
+                            { val: 'right', label: 'Derecha' },
+                          ] as { val: RenfeSignAlign; label: string }[]
+                        ).map((opt) => (
+                          <button
+                            key={opt.val}
+                            type="button"
+                            onClick={() =>
+                              setRenfeSignConfig((prev) => ({
+                                ...prev,
+                                badgesAlign: opt.val,
+                              }))
+                            }
+                            className={`cursor-pointer rounded px-2.5 py-1.5 font-medium transition-colors ${
+                              (renfeSignConfig.badgesAlign || 'center') === opt.val
+                                ? 'bg-neutral-900 text-white'
+                                : 'text-neutral-600 hover:text-neutral-900'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div>
+                      <span className="block text-xs font-semibold uppercase tracking-wide text-neutral-500 mb-1.5">
+                        Flecha direccional
+                      </span>
+                      <div className="inline-flex flex-wrap rounded-md border border-neutral-200 bg-white p-0.5 text-xs">
+                        {(
+                          [
+                            { val: 'none', label: 'Sin' },
+                            { val: 'left', label: '←' },
+                            { val: 'right', label: '→' },
+                            { val: 'up', label: '↑' },
+                            { val: 'down', label: '↓' },
+                          ] as { val: RenfeSignArrow; label: string }[]
+                        ).map((opt) => (
+                          <button
+                            key={opt.val}
+                            type="button"
+                            onClick={() =>
+                              setRenfeSignConfig((prev) => ({
+                                ...prev,
+                                badgesArrow: opt.val,
+                              }))
+                            }
+                            className={`cursor-pointer rounded px-2.5 py-1.5 font-medium transition-colors ${
+                              renfeSignConfig.badgesArrow === opt.val
+                                ? 'bg-neutral-900 text-white'
+                                : 'text-neutral-600 hover:text-neutral-900'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    <span className="block text-xs font-semibold uppercase tracking-wide text-neutral-500">
+                      Pastillas de línea (hasta 6)
+                    </span>
+                    {renfeSignConfig.badges.map((badge, idx) => (
+                      <div
+                        key={badge.id}
+                        className="flex flex-wrap items-center gap-2.5 rounded-md border border-neutral-200 bg-white p-2.5"
+                      >
+                        <input
+                          type="text"
+                          value={badge.code}
+                          aria-label={`Pastilla ${idx + 1}`}
+                          onChange={(e) => {
+                            const next = [...renfeSignConfig.badges];
+                            next[idx] = { ...badge, code: e.target.value };
+                            setRenfeSignConfig((prev) => ({ ...prev, badges: next }));
+                          }}
+                          placeholder="C-1"
+                          className="w-24 rounded-md border border-neutral-300 px-3 py-1.5 text-sm font-bold text-neutral-900 focus:border-[#EE3228] focus:outline-none"
+                        />
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {CERCANIAS_LINE_COLOR_PRESETS.map((swatch) => (
+                            <button
+                              key={swatch.color}
+                              type="button"
+                              title={swatch.label}
+                              aria-label={swatch.label}
+                              onClick={() => {
+                                const next = [...renfeSignConfig.badges];
+                                next[idx] = {
+                                  ...badge,
+                                  bgColor: swatch.color,
+                                  textColor: swatch.text,
+                                };
+                                setRenfeSignConfig((prev) => ({ ...prev, badges: next }));
+                              }}
+                              className={`h-6 w-6 cursor-pointer rounded-full border transition-transform ${
+                                badge.bgColor.toLowerCase() === swatch.color.toLowerCase()
+                                  ? 'scale-110 border-neutral-900 ring-2 ring-neutral-900/20'
+                                  : 'border-neutral-300'
+                              }`}
+                              style={{ backgroundColor: swatch.color }}
+                            />
+                          ))}
+                          <input
+                            type="color"
+                            value={badge.bgColor}
+                            aria-label={`Color pastilla ${idx + 1}`}
+                            onChange={(e) => {
+                              const next = [...renfeSignConfig.badges];
+                              next[idx] = { ...badge, bgColor: e.target.value };
+                              setRenfeSignConfig((prev) => ({ ...prev, badges: next }));
+                            }}
+                            className="h-7 w-7 cursor-pointer rounded border border-neutral-300 bg-white p-0.5"
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const next = [...renfeSignConfig.badges];
+                            next[idx] = {
+                              ...badge,
+                              textColor:
+                                badge.textColor === '#FFFFFF' ? '#2E2A24' : '#FFFFFF',
+                            };
+                            setRenfeSignConfig((prev) => ({ ...prev, badges: next }));
+                          }}
+                          className="cursor-pointer rounded border border-neutral-200 bg-neutral-50 px-2.5 py-1 text-xs font-medium text-neutral-700 hover:bg-neutral-100"
+                        >
+                          Texto: {badge.textColor === '#FFFFFF' ? 'Blanco' : 'Oscuro'}
+                        </button>
+                        {renfeSignConfig.badges.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setRenfeSignConfig((prev) => ({
+                                ...prev,
+                                badges: prev.badges.filter((_, i) => i !== idx),
+                              }))
+                            }
+                            aria-label="Eliminar pastilla"
+                            className="cursor-pointer rounded p-1.5 text-neutral-400 hover:bg-red-50 hover:text-red-600 ml-auto"
+                          >
+                            <Trash2 className="h-4 w-4" aria-hidden="true" />
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                    {renfeSignConfig.badges.length < 6 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setRenfeSignConfig((prev) => ({
+                            ...prev,
+                            badges: [
+                              ...prev.badges,
+                              {
+                                id: `b-${Date.now()}`,
+                                code: `C-${prev.badges.length + 1}`,
+                                bgColor: '#E5B73B',
+                                textColor: '#2E2A24',
+                              },
+                            ],
+                          }))
+                        }
+                        className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-md border border-dashed border-neutral-300 bg-white px-3.5 py-1.5 text-xs font-medium text-neutral-600 hover:border-neutral-400 hover:text-neutral-900"
+                      >
+                        <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Añadir pastilla de línea</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Editor para Cartel mixto Rojo + Blanco (El Romani | C-1 Gandia) */}
+              {renfeSignConfig.signKind === 'split' && (
+                <div className="space-y-4 rounded-lg border border-neutral-200 bg-neutral-50/60 p-4">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                    <div>
+                      <label
+                        htmlFor="renfe-split-station"
+                        className="block text-xs font-semibold uppercase tracking-wide text-neutral-500 mb-1.5"
+                      >
+                        Estación (mitad izquierda)
+                      </label>
+                      <input
+                        id="renfe-split-station"
+                        type="text"
+                        value={renfeSignConfig.splitStationName}
+                        onChange={(e) =>
+                          setRenfeSignConfig((prev) => ({
+                            ...prev,
+                            splitStationName: e.target.value,
+                          }))
+                        }
+                        placeholder="El Romani"
+                        className="w-full rounded-md border border-neutral-300 bg-white px-3.5 py-2 text-sm font-semibold text-neutral-900 focus:border-[#EE3228] focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="renfe-split-dest"
+                        className="block text-xs font-semibold uppercase tracking-wide text-neutral-500 mb-1.5"
+                      >
+                        Destino (mitad derecha)
+                      </label>
+                      <input
+                        id="renfe-split-dest"
+                        type="text"
+                        value={renfeSignConfig.splitDestination}
+                        onChange={(e) =>
+                          setRenfeSignConfig((prev) => ({
+                            ...prev,
+                            splitDestination: e.target.value,
+                          }))
+                        }
+                        placeholder="Gandia"
+                        className="w-full rounded-md border border-neutral-300 bg-white px-3.5 py-2 text-sm font-semibold text-neutral-900 focus:border-[#59A9E6] focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <div className="flex items-center justify-between mb-1.5">
+                        <label
+                          htmlFor="renfe-split-ratio"
+                          className="text-xs font-semibold uppercase tracking-wide text-neutral-500"
+                        >
+                          Proporción izquierda
+                        </label>
+                        <span className="font-mono-tabular text-xs text-neutral-600">
+                          {renfeSignConfig.splitRatioPercent}%
+                        </span>
+                      </div>
+                      <input
+                        id="renfe-split-ratio"
+                        type="range"
+                        min={25}
+                        max={75}
+                        step={1}
+                        value={renfeSignConfig.splitRatioPercent}
+                        onChange={(e) =>
+                          setRenfeSignConfig((prev) => ({
+                            ...prev,
+                            splitRatioPercent: Number(e.target.value),
+                          }))
+                        }
+                        className="w-full accent-[#EE3228] cursor-pointer mt-2"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-4 border-t border-neutral-200 pt-3">
+                    <div>
+                      <span className="block text-xs font-semibold uppercase tracking-wide text-neutral-500 mb-1.5">
+                        Flecha en zona destino
+                      </span>
+                      <div className="inline-flex rounded-md border border-neutral-200 bg-white p-0.5 text-xs">
+                        {(
+                          [
+                            { val: 'none', label: 'Sin flecha' },
+                            { val: 'left', label: '← Izq' },
+                            { val: 'right', label: '→ Der' },
+                          ] as { val: RenfeSignArrow; label: string }[]
+                        ).map((opt) => (
+                          <button
+                            key={opt.val}
+                            type="button"
+                            onClick={() =>
+                              setRenfeSignConfig((prev) => ({
+                                ...prev,
+                                splitArrow: opt.val,
+                              }))
+                            }
+                            className={`cursor-pointer rounded px-2.5 py-1 font-medium transition-colors ${
+                              (renfeSignConfig.splitArrow || 'none') === opt.val
+                                ? 'bg-neutral-900 text-white'
+                                : 'text-neutral-600 hover:text-neutral-900'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-3">
+                      <label className="inline-flex items-center gap-2 text-xs font-medium text-neutral-700 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={renfeSignConfig.showSplitRightEdge !== false}
+                          onChange={(e) =>
+                            setRenfeSignConfig((prev) => ({
+                              ...prev,
+                              showSplitRightEdge: e.target.checked,
+                            }))
+                          }
+                          className="h-3.5 w-3.5 accent-neutral-900 cursor-pointer"
+                        />
+                        <span>Ribete vertical derecho</span>
+                      </label>
+                      {renfeSignConfig.showSplitRightEdge !== false && (
+                        <input
+                          type="color"
+                          value={renfeSignConfig.splitRightEdgeColor || '#525558'}
+                          aria-label="Color ribete derecho"
+                          onChange={(e) =>
+                            setRenfeSignConfig((prev) => ({
+                              ...prev,
+                              splitRightEdgeColor: e.target.value,
+                            }))
+                          }
+                          className="h-7 w-7 cursor-pointer rounded border border-neutral-300 bg-white p-0.5"
+                        />
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    <span className="block text-xs font-semibold uppercase tracking-wide text-neutral-500">
+                      Pastilla(s) en la mitad derecha (hasta 4)
+                    </span>
+                    {renfeSignConfig.splitBadges.map((badge, idx) => (
+                      <div
+                        key={badge.id}
+                        className="flex flex-wrap items-center gap-2.5 rounded-md border border-neutral-200 bg-white p-2.5"
+                      >
+                        <input
+                          type="text"
+                          value={badge.code}
+                          aria-label={`Pastilla mixta ${idx + 1}`}
+                          onChange={(e) => {
+                            const next = [...renfeSignConfig.splitBadges];
+                            next[idx] = { ...badge, code: e.target.value };
+                            setRenfeSignConfig((prev) => ({
+                              ...prev,
+                              splitBadges: next,
+                            }));
+                          }}
+                          placeholder="C-1"
+                          className="w-24 rounded-md border border-neutral-300 px-3 py-1.5 text-sm font-bold text-neutral-900 focus:border-[#59A9E6] focus:outline-none"
+                        />
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {CERCANIAS_LINE_COLOR_PRESETS.map((swatch) => (
+                            <button
+                              key={swatch.color}
+                              type="button"
+                              title={swatch.label}
+                              aria-label={swatch.label}
+                              onClick={() => {
+                                const next = [...renfeSignConfig.splitBadges];
+                                next[idx] = {
+                                  ...badge,
+                                  bgColor: swatch.color,
+                                  textColor: swatch.text,
+                                };
+                                setRenfeSignConfig((prev) => ({
+                                  ...prev,
+                                  splitBadges: next,
+                                }));
+                              }}
+                              className={`h-6 w-6 cursor-pointer rounded-full border transition-transform ${
+                                badge.bgColor.toLowerCase() === swatch.color.toLowerCase()
+                                  ? 'scale-110 border-neutral-900 ring-2 ring-neutral-900/20'
+                                  : 'border-neutral-300'
+                              }`}
+                              style={{ backgroundColor: swatch.color }}
+                            />
+                          ))}
+                          <input
+                            type="color"
+                            value={badge.bgColor}
+                            aria-label={`Color pastilla mixta ${idx + 1}`}
+                            onChange={(e) => {
+                              const next = [...renfeSignConfig.splitBadges];
+                              next[idx] = { ...badge, bgColor: e.target.value };
+                              setRenfeSignConfig((prev) => ({
+                                ...prev,
+                                splitBadges: next,
+                              }));
+                            }}
+                            className="h-7 w-7 cursor-pointer rounded border border-neutral-300 bg-white p-0.5"
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const next = [...renfeSignConfig.splitBadges];
+                            next[idx] = {
+                              ...badge,
+                              textColor:
+                                badge.textColor === '#FFFFFF' ? '#2E2A24' : '#FFFFFF',
+                            };
+                            setRenfeSignConfig((prev) => ({
+                              ...prev,
+                              splitBadges: next,
+                            }));
+                          }}
+                          className="cursor-pointer rounded border border-neutral-200 bg-neutral-50 px-2.5 py-1 text-xs font-medium text-neutral-700 hover:bg-neutral-100"
+                        >
+                          Texto: {badge.textColor === '#FFFFFF' ? 'Blanco' : 'Oscuro'}
+                        </button>
+                        {renfeSignConfig.splitBadges.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setRenfeSignConfig((prev) => ({
+                                ...prev,
+                                splitBadges: prev.splitBadges.filter(
+                                  (_, i) => i !== idx
+                                ),
+                              }))
+                            }
+                            aria-label="Eliminar pastilla"
+                            className="cursor-pointer rounded p-1.5 text-neutral-400 hover:bg-red-50 hover:text-red-600 ml-auto"
+                          >
+                            <Trash2 className="h-4 w-4" aria-hidden="true" />
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                    {renfeSignConfig.splitBadges.length < 4 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setRenfeSignConfig((prev) => ({
+                            ...prev,
+                            splitBadges: [
+                              ...prev.splitBadges,
+                              {
+                                id: `sb-${Date.now()}`,
+                                code: `C-${prev.splitBadges.length + 1}`,
+                                bgColor: '#E5B73B',
+                                textColor: '#2E2A24',
+                              },
+                            ],
+                          }))
+                        }
+                        className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-md border border-dashed border-neutral-300 bg-white px-3.5 py-1.5 text-xs font-medium text-neutral-600 hover:border-neutral-400 hover:text-neutral-900"
+                      >
+                        <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Añadir pastilla</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Editor para Cartel rojo de estación */}
+              {renfeSignConfig.signKind === 'station' && (
+                <div className="space-y-4 rounded-lg border border-neutral-200 bg-neutral-50/60 p-4">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                      <label
+                        htmlFor="renfe-sign-station"
+                        className="block text-xs font-semibold uppercase tracking-wide text-neutral-500 mb-1.5"
+                      >
+                        Nombre de la estación
+                      </label>
+                      <input
+                        id="renfe-sign-station"
+                        type="text"
+                        value={renfeSignConfig.stationName}
+                        onChange={(e) =>
+                          setRenfeSignConfig((prev) => ({
+                            ...prev,
+                            stationName: e.target.value,
+                          }))
+                        }
+                        placeholder="Alfafar-Benetússer"
+                        className="w-full rounded-md border border-neutral-300 bg-white px-3.5 py-2 text-sm font-semibold text-neutral-900 focus:border-[#EE3228] focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="renfe-sign-subtitle"
+                        className="block text-xs font-semibold uppercase tracking-wide text-neutral-500 mb-1.5"
+                      >
+                        Subtítulo opcional
+                      </label>
+                      <input
+                        id="renfe-sign-subtitle"
+                        type="text"
+                        value={renfeSignConfig.stationSubtitle}
+                        onChange={(e) =>
+                          setRenfeSignConfig((prev) => ({
+                            ...prev,
+                            stationSubtitle: e.target.value,
+                          }))
+                        }
+                        placeholder="(Opcional, ej: Cercanías)"
+                        className="w-full rounded-md border border-neutral-300 bg-white px-3.5 py-2 text-sm text-neutral-900 focus:border-[#EE3228] focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-4 border-t border-neutral-200 pt-3">
+                    <div>
+                      <span className="block text-xs font-semibold uppercase tracking-wide text-neutral-500 mb-1.5">
+                        Alineación
+                      </span>
+                      <div className="inline-flex rounded-md border border-neutral-200 bg-white p-0.5 text-xs">
+                        {(
+                          [
+                            { val: 'left', label: 'Izquierda' },
+                            { val: 'center', label: 'Centrado' },
+                            { val: 'right', label: 'Derecha' },
+                          ] as { val: RenfeSignAlign; label: string }[]
+                        ).map((opt) => (
+                          <button
+                            key={opt.val}
+                            type="button"
+                            onClick={() =>
+                              setRenfeSignConfig((prev) => ({
+                                ...prev,
+                                stationAlign: opt.val,
+                              }))
+                            }
+                            className={`cursor-pointer rounded px-2.5 py-1 font-medium transition-colors ${
+                              (renfeSignConfig.stationAlign || 'center') === opt.val
+                                ? 'bg-neutral-900 text-white'
+                                : 'text-neutral-600 hover:text-neutral-900'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div>
+                      <span className="block text-xs font-semibold uppercase tracking-wide text-neutral-500 mb-1.5">
+                        Flecha direccional
+                      </span>
+                      <div className="inline-flex flex-wrap rounded-md border border-neutral-200 bg-white p-0.5 text-xs">
+                        {(
+                          [
+                            { val: 'none', label: 'Sin' },
+                            { val: 'left', label: '←' },
+                            { val: 'right', label: '→' },
+                            { val: 'up', label: '↑' },
+                            { val: 'down', label: '↓' },
+                          ] as { val: RenfeSignArrow; label: string }[]
+                        ).map((opt) => (
+                          <button
+                            key={opt.val}
+                            type="button"
+                            onClick={() =>
+                              setRenfeSignConfig((prev) => ({
+                                ...prev,
+                                stationArrow: opt.val,
+                              }))
+                            }
+                            className={`cursor-pointer rounded px-2.5 py-1 font-medium transition-colors ${
+                              (renfeSignConfig.stationArrow || 'none') === opt.val
+                                ? 'bg-neutral-900 text-white'
+                                : 'text-neutral-600 hover:text-neutral-900'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Editor para Cartel gris de salida / dirección */}
+              {renfeSignConfig.signKind === 'wayfinding' && (
+                <div className="space-y-4 rounded-lg border border-neutral-200 bg-neutral-50/60 p-4">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                      <label
+                        htmlFor="renfe-sign-primary"
+                        className="block text-xs font-semibold uppercase tracking-wide text-neutral-500 mb-1.5"
+                      >
+                        Texto principal (negrita)
+                      </label>
+                      <input
+                        id="renfe-sign-primary"
+                        type="text"
+                        value={renfeSignConfig.wayfindingPrimary}
+                        onChange={(e) =>
+                          setRenfeSignConfig((prev) => ({
+                            ...prev,
+                            wayfindingPrimary: e.target.value,
+                          }))
+                        }
+                        placeholder="Eixida"
+                        className="w-full rounded-md border border-neutral-300 bg-white px-3.5 py-2 text-sm font-bold text-neutral-900 focus:border-[#EE3228] focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <div className="flex items-center justify-between mb-1.5">
+                        <label
+                          htmlFor="renfe-sign-secondary"
+                          className="block text-xs font-semibold uppercase tracking-wide text-neutral-500"
+                        >
+                          Traducciones / secundario
+                        </label>
+                        <label className="inline-flex items-center gap-1.5 text-xs text-neutral-600 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={renfeSignConfig.wayfindingSecondaryItalic !== false}
+                            onChange={(e) =>
+                              setRenfeSignConfig((prev) => ({
+                                ...prev,
+                                wayfindingSecondaryItalic: e.target.checked,
+                              }))
+                            }
+                            className="h-3.5 w-3.5 accent-neutral-900 cursor-pointer"
+                          />
+                          <span>Cursiva</span>
+                        </label>
+                      </div>
+                      <input
+                        id="renfe-sign-secondary"
+                        type="text"
+                        value={renfeSignConfig.wayfindingSecondary}
+                        onChange={(e) =>
+                          setRenfeSignConfig((prev) => ({
+                            ...prev,
+                            wayfindingSecondary: e.target.value,
+                          }))
+                        }
+                        placeholder="/Salida/Exit"
+                        className="w-full rounded-md border border-neutral-300 bg-white px-3.5 py-2 text-sm italic text-neutral-900 focus:border-[#EE3228] focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                      <span className="block text-xs font-semibold uppercase tracking-wide text-neutral-500 mb-1.5">
+                        Flecha direccional
+                      </span>
+                      <div className="inline-flex flex-wrap rounded-md border border-neutral-200 bg-white p-0.5 text-xs">
+                        {(
+                          [
+                            { val: 'left', label: '← Izq' },
+                            { val: 'right', label: '→ Der' },
+                            { val: 'up', label: '↑ Arriba' },
+                            { val: 'down', label: '↓ Abajo' },
+                            { val: 'none', label: 'Sin flecha' },
+                          ] as { val: RenfeSignArrow; label: string }[]
+                        ).map((opt) => (
+                          <button
+                            key={opt.val}
+                            type="button"
+                            onClick={() =>
+                              setRenfeSignConfig((prev) => ({
+                                ...prev,
+                                wayfindingArrow: opt.val,
+                              }))
+                            }
+                            className={`cursor-pointer rounded px-2.5 py-1 font-medium transition-colors whitespace-nowrap shrink-0 ${
+                              renfeSignConfig.wayfindingArrow === opt.val
+                                ? 'bg-neutral-900 text-white'
+                                : 'text-neutral-600 hover:text-neutral-900'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div>
+                      <span className="block text-xs font-semibold uppercase tracking-wide text-neutral-500 mb-1.5">
+                        Alineación
+                      </span>
+                      <div className="inline-flex rounded-md border border-neutral-200 bg-white p-0.5 text-xs">
+                        {(
+                          [
+                            { val: 'left', label: 'Izquierda' },
+                            { val: 'center', label: 'Centrado' },
+                            { val: 'right', label: 'Derecha' },
+                          ] as { val: RenfeSignAlign; label: string }[]
+                        ).map((opt) => (
+                          <button
+                            key={opt.val}
+                            type="button"
+                            onClick={() =>
+                              setRenfeSignConfig((prev) => ({
+                                ...prev,
+                                wayfindingAlign: opt.val,
+                              }))
+                            }
+                            className={`cursor-pointer rounded px-2.5 py-1 font-medium transition-colors whitespace-nowrap shrink-0 ${
+                              renfeSignConfig.wayfindingAlign === opt.val
+                                ? 'bg-neutral-900 text-white'
+                                : 'text-neutral-600 hover:text-neutral-900'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Panel de personalización visual completa */}
+              <div className="rounded-lg border border-neutral-200 bg-neutral-50/70 p-4 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-200 pb-3">
+                  <div>
+                    <span className="block text-xs font-semibold uppercase tracking-wide text-neutral-600">
+                      Personalización completa (colores, tamaño, fuente y bordes)
+                    </span>
+                    <p className="text-xs text-neutral-500 mt-0.5">
+                      Ajusta cada detalle visual del cartel para descarga PNG en alta resolución.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setRenfeSignConfig((prev) => ({
+                        ...prev,
+                        signWidth: 960,
+                        signHeight: 156,
+                        customBgColor: undefined,
+                        customBgColor2: undefined,
+                        customTextColor: undefined,
+                        sideCapColor: '#EE3228',
+                        sideCapWidth: 14,
+                        fontFamily: 'jakarta',
+                        fontSizeScale: 1,
+                        borderRadius: 0,
+                        borderWidth: 0,
+                        borderColor: '#18181B',
+                        textOffsetX: 0,
+                        textOffsetY: 0,
+                        showSplitRightEdge: true,
+                        splitRightEdgeColor: '#525558',
+                        wayfindingSecondaryItalic: true,
+                      }))
+                    }
+                    className="cursor-pointer rounded-md border border-neutral-300 bg-white px-2.5 py-1 text-xs font-medium text-neutral-700 hover:bg-neutral-100"
+                  >
+                    Restablecer estilo
+                  </button>
+                </div>
+
+                {/* Dimensiones */}
+                <div className="space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-semibold uppercase tracking-wide text-neutral-500">
+                      Tamaño del cartel
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {[
+                        { label: 'Estándar 960×156', w: 960, h: 156 },
+                        { label: 'Largo 1200×156', w: 1200, h: 156 },
+                        { label: 'Compacto 720×156', w: 720, h: 156 },
+                        { label: 'Alto 960×220', w: 960, h: 220 },
+                      ].map((dim) => (
+                        <button
+                          key={dim.label}
+                          type="button"
+                          onClick={() =>
+                            setRenfeSignConfig((prev) => ({
+                              ...prev,
+                              signWidth: dim.w,
+                              signHeight: dim.h,
+                            }))
+                          }
+                          className={`cursor-pointer rounded border px-2 py-1 text-[11px] font-medium transition-colors ${
+                            (renfeSignConfig.signWidth || 960) === dim.w &&
+                            (renfeSignConfig.signHeight || 156) === dim.h
+                              ? 'border-neutral-900 bg-neutral-900 text-white'
+                              : 'border-neutral-200 bg-white text-neutral-600 hover:border-neutral-400'
+                          }`}
+                        >
+                          {dim.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div className="rounded-md border border-neutral-200 bg-white p-3">
+                      <div className="flex items-center justify-between text-xs mb-1.5">
+                        <label
+                          htmlFor="renfe-sign-width"
+                          className="font-medium text-neutral-700"
+                        >
+                          Ancho
+                        </label>
+                        <span className="font-mono-tabular font-semibold text-neutral-900">
+                          {renfeSignConfig.signWidth || 960} px
+                        </span>
+                      </div>
+                      <input
+                        id="renfe-sign-width"
+                        type="range"
+                        min={480}
+                        max={1600}
+                        step={20}
+                        value={renfeSignConfig.signWidth || 960}
+                        onChange={(e) =>
+                          setRenfeSignConfig((prev) => ({
+                            ...prev,
+                            signWidth: Number(e.target.value),
+                          }))
+                        }
+                        className="w-full accent-[#EE3228] cursor-pointer"
+                      />
+                    </div>
+
+                    <div className="rounded-md border border-neutral-200 bg-white p-3">
+                      <div className="flex items-center justify-between text-xs mb-1.5">
+                        <label
+                          htmlFor="renfe-sign-height"
+                          className="font-medium text-neutral-700"
+                        >
+                          Alto
+                        </label>
+                        <span className="font-mono-tabular font-semibold text-neutral-900">
+                          {renfeSignConfig.signHeight || 156} px
+                        </span>
+                      </div>
+                      <input
+                        id="renfe-sign-height"
+                        type="range"
+                        min={100}
+                        max={420}
+                        step={4}
+                        value={renfeSignConfig.signHeight || 156}
+                        onChange={(e) =>
+                          setRenfeSignConfig((prev) => ({
+                            ...prev,
+                            signHeight: Number(e.target.value),
+                          }))
+                        }
+                        className="w-full accent-[#EE3228] cursor-pointer"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Colores */}
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  <div className="rounded-md border border-neutral-200 bg-white p-3 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-medium text-neutral-700">
+                        {renfeSignConfig.signKind === 'split'
+                          ? 'Fondo izquierdo'
+                          : 'Color de fondo'}
+                      </span>
+                      {renfeSignConfig.customBgColor && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setRenfeSignConfig((prev) => ({
+                              ...prev,
+                              customBgColor: undefined,
+                            }))
+                          }
+                          className="cursor-pointer text-[11px] font-medium text-neutral-500 hover:text-neutral-900"
+                        >
+                          Auto
+                        </button>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="color"
+                        aria-label="Color de fondo principal"
+                        value={
+                          renfeSignConfig.customBgColor ||
+                          (renfeSignConfig.signKind === 'station'
+                            ? '#EE3228'
+                            : renfeSignConfig.signKind === 'split'
+                            ? '#EC160C'
+                            : renfeSignConfig.signKind === 'wayfinding'
+                            ? '#4C4F52'
+                            : '#FFFFFF')
+                        }
+                        onChange={(e) =>
+                          setRenfeSignConfig((prev) => ({
+                            ...prev,
+                            customBgColor: e.target.value,
+                          }))
+                        }
+                        className="h-8 w-10 cursor-pointer rounded border border-neutral-300 bg-white p-0.5"
+                      />
+                      <span className="font-mono-tabular text-xs text-neutral-500">
+                        {renfeSignConfig.customBgColor || 'Automático'}
+                      </span>
+                    </div>
+                  </div>
+
+                  {renfeSignConfig.signKind === 'split' && (
+                    <div className="rounded-md border border-neutral-200 bg-white p-3 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-medium text-neutral-700">
+                          Fondo derecho
+                        </span>
+                        {renfeSignConfig.customBgColor2 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setRenfeSignConfig((prev) => ({
+                                ...prev,
+                                customBgColor2: undefined,
+                              }))
+                            }
+                            className="cursor-pointer text-[11px] font-medium text-neutral-500 hover:text-neutral-900"
+                          >
+                            Auto
+                          </button>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="color"
+                          aria-label="Color de fondo derecho"
+                          value={renfeSignConfig.customBgColor2 || '#FFFFFF'}
+                          onChange={(e) =>
+                            setRenfeSignConfig((prev) => ({
+                              ...prev,
+                              customBgColor2: e.target.value,
+                            }))
+                          }
+                          className="h-8 w-10 cursor-pointer rounded border border-neutral-300 bg-white p-0.5"
+                        />
+                        <span className="font-mono-tabular text-xs text-neutral-500">
+                          {renfeSignConfig.customBgColor2 || 'Automático'}
+                        </span>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="rounded-md border border-neutral-200 bg-white p-3 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-medium text-neutral-700">
+                        Color del texto
+                      </span>
+                      {renfeSignConfig.customTextColor && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setRenfeSignConfig((prev) => ({
+                              ...prev,
+                              customTextColor: undefined,
+                            }))
+                          }
+                          className="cursor-pointer text-[11px] font-medium text-neutral-500 hover:text-neutral-900"
+                        >
+                          Auto
+                        </button>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="color"
+                        aria-label="Color del texto principal"
+                        value={
+                          renfeSignConfig.customTextColor ||
+                          (renfeSignConfig.signKind === 'station' ||
+                          renfeSignConfig.signKind === 'wayfinding'
+                            ? '#FFFFFF'
+                            : '#3A3B3E')
+                        }
+                        onChange={(e) =>
+                          setRenfeSignConfig((prev) => ({
+                            ...prev,
+                            customTextColor: e.target.value,
+                          }))
+                        }
+                        className="h-8 w-10 cursor-pointer rounded border border-neutral-300 bg-white p-0.5"
+                      />
+                      <span className="font-mono-tabular text-xs text-neutral-500">
+                        {renfeSignConfig.customTextColor || 'Automático'}
+                      </span>
+                    </div>
+                  </div>
+
+                  {renfeSignConfig.signKind !== 'station' &&
+                    renfeSignConfig.signKind !== 'split' && (
+                    <div className="rounded-md border border-neutral-200 bg-white p-3 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-medium text-neutral-700">
+                          Franjas laterales
+                        </span>
+                        <span className="font-mono-tabular text-[11px] text-neutral-500">
+                          {renfeSignConfig.redSideCaps
+                            ? `${renfeSignConfig.sideCapWidth ?? 14} px`
+                            : 'Desactivadas'}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="color"
+                          aria-label="Color de franjas laterales"
+                          disabled={!renfeSignConfig.redSideCaps}
+                          value={renfeSignConfig.sideCapColor || '#EE3228'}
+                          onChange={(e) =>
+                            setRenfeSignConfig((prev) => ({
+                              ...prev,
+                              sideCapColor: e.target.value,
+                            }))
+                          }
+                          className="h-8 w-9 shrink-0 cursor-pointer rounded border border-neutral-300 bg-white p-0.5 disabled:opacity-40"
+                        />
+                        <input
+                          type="range"
+                          aria-label="Ancho de franjas laterales"
+                          disabled={!renfeSignConfig.redSideCaps}
+                          min={0}
+                          max={48}
+                          step={2}
+                          value={renfeSignConfig.sideCapWidth ?? 14}
+                          onChange={(e) =>
+                            setRenfeSignConfig((prev) => ({
+                              ...prev,
+                              sideCapWidth: Number(e.target.value),
+                            }))
+                          }
+                          className="w-full accent-[#EE3228] cursor-pointer disabled:opacity-40"
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Tipografía, escala, posición y bordes */}
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  <div className="rounded-md border border-neutral-200 bg-white p-3 space-y-2">
+                    <span className="block text-xs font-medium text-neutral-700">
+                      Tipografía
+                    </span>
+                    <div className="inline-flex w-full rounded-md border border-neutral-200 bg-neutral-50 p-0.5 text-xs">
+                      {(
+                        [
+                          { val: 'jakarta', label: 'Jakarta' },
+                          { val: 'inter', label: 'Inter' },
+                          { val: 'arial', label: 'Arial' },
+                        ] as { val: RenfeSignFont; label: string }[]
+                      ).map((opt) => (
+                        <button
+                          key={opt.val}
+                          type="button"
+                          onClick={() =>
+                            setRenfeSignConfig((prev) => ({
+                              ...prev,
+                              fontFamily: opt.val,
+                            }))
+                          }
+                          className={`flex-1 cursor-pointer rounded px-2 py-1 font-medium transition-colors ${
+                            (renfeSignConfig.fontFamily || 'jakarta') === opt.val
+                              ? 'bg-neutral-900 text-white'
+                              : 'text-neutral-600 hover:text-neutral-900'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="rounded-md border border-neutral-200 bg-white p-3 space-y-1.5">
+                    <div className="flex items-center justify-between text-xs">
+                      <label
+                        htmlFor="renfe-sign-fontscale"
+                        className="font-medium text-neutral-700"
+                      >
+                        Escala de letra
+                      </label>
+                      <span className="font-mono-tabular font-semibold text-neutral-900">
+                        {Math.round((renfeSignConfig.fontSizeScale ?? 1) * 100)}%
+                      </span>
+                    </div>
+                    <input
+                      id="renfe-sign-fontscale"
+                      type="range"
+                      min={0.6}
+                      max={1.4}
+                      step={0.05}
+                      value={renfeSignConfig.fontSizeScale ?? 1}
+                      onChange={(e) =>
+                        setRenfeSignConfig((prev) => ({
+                          ...prev,
+                          fontSizeScale: Number(e.target.value),
+                        }))
+                      }
+                      className="w-full accent-[#EE3228] cursor-pointer"
+                    />
+                  </div>
+
+                  <div className="rounded-md border border-neutral-200 bg-white p-3 space-y-1.5">
+                    <div className="flex items-center justify-between text-xs">
+                      <label
+                        htmlFor="renfe-sign-radius"
+                        className="font-medium text-neutral-700"
+                      >
+                        Esquinas redondeadas
+                      </label>
+                      <span className="font-mono-tabular font-semibold text-neutral-900">
+                        {renfeSignConfig.borderRadius ?? 0} px
+                      </span>
+                    </div>
+                    <input
+                      id="renfe-sign-radius"
+                      type="range"
+                      min={0}
+                      max={32}
+                      step={2}
+                      value={renfeSignConfig.borderRadius ?? 0}
+                      onChange={(e) =>
+                        setRenfeSignConfig((prev) => ({
+                          ...prev,
+                          borderRadius: Number(e.target.value),
+                        }))
+                      }
+                      className="w-full accent-neutral-900 cursor-pointer"
+                    />
+                  </div>
+
+                  <div className="rounded-md border border-neutral-200 bg-white p-3 space-y-1.5">
+                    <div className="flex items-center justify-between text-xs">
+                      <label
+                        htmlFor="renfe-sign-offsetx"
+                        className="font-medium text-neutral-700"
+                      >
+                        Posición horizontal (X)
+                      </label>
+                      <span className="font-mono-tabular font-semibold text-neutral-900">
+                        {renfeSignConfig.textOffsetX ?? 0} px
+                      </span>
+                    </div>
+                    <input
+                      id="renfe-sign-offsetx"
+                      type="range"
+                      min={-100}
+                      max={100}
+                      step={2}
+                      value={renfeSignConfig.textOffsetX ?? 0}
+                      onChange={(e) =>
+                        setRenfeSignConfig((prev) => ({
+                          ...prev,
+                          textOffsetX: Number(e.target.value),
+                        }))
+                      }
+                      className="w-full accent-neutral-900 cursor-pointer"
+                    />
+                  </div>
+
+                  <div className="rounded-md border border-neutral-200 bg-white p-3 space-y-1.5">
+                    <div className="flex items-center justify-between text-xs">
+                      <label
+                        htmlFor="renfe-sign-offsety"
+                        className="font-medium text-neutral-700"
+                      >
+                        Posición vertical (Y)
+                      </label>
+                      <span className="font-mono-tabular font-semibold text-neutral-900">
+                        {renfeSignConfig.textOffsetY ?? 0} px
+                      </span>
+                    </div>
+                    <input
+                      id="renfe-sign-offsety"
+                      type="range"
+                      min={-60}
+                      max={60}
+                      step={2}
+                      value={renfeSignConfig.textOffsetY ?? 0}
+                      onChange={(e) =>
+                        setRenfeSignConfig((prev) => ({
+                          ...prev,
+                          textOffsetY: Number(e.target.value),
+                        }))
+                      }
+                      className="w-full accent-neutral-900 cursor-pointer"
+                    />
+                  </div>
+
+                  <div className="rounded-md border border-neutral-200 bg-white p-3 space-y-1.5">
+                    <div className="flex items-center justify-between text-xs">
+                      <label
+                        htmlFor="renfe-sign-borderw"
+                        className="font-medium text-neutral-700"
+                      >
+                        Borde exterior
+                      </label>
+                      <span className="font-mono-tabular font-semibold text-neutral-900">
+                        {renfeSignConfig.borderWidth ?? 0} px
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="color"
+                        aria-label="Color del borde exterior"
+                        disabled={(renfeSignConfig.borderWidth ?? 0) === 0}
+                        value={renfeSignConfig.borderColor || '#18181B'}
+                        onChange={(e) =>
+                          setRenfeSignConfig((prev) => ({
+                            ...prev,
+                            borderColor: e.target.value,
+                          }))
+                        }
+                        className="h-7 w-9 shrink-0 cursor-pointer rounded border border-neutral-300 bg-white p-0.5 disabled:opacity-40"
+                      />
+                      <input
+                        id="renfe-sign-borderw"
+                        type="range"
+                        min={0}
+                        max={8}
+                        step={1}
+                        value={renfeSignConfig.borderWidth ?? 0}
+                        onChange={(e) =>
+                          setRenfeSignConfig((prev) => ({
+                            ...prev,
+                            borderWidth: Number(e.target.value),
+                          }))
+                        }
+                        className="w-full accent-neutral-900 cursor-pointer"
+                      />
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
           )}
@@ -9196,6 +12527,19 @@ export default function App() {
                 elapsedSec={renfeElapsedSec}
                 withFrame={renfeWithFrame}
                 className="w-full max-w-[920px] mx-auto"
+              />
+            ) : system === 'cercanias' ? (
+              <RenfeCercaniasTrainCanvas
+                config={cercaniasConfig}
+                elapsedSec={cercaniasElapsedSec}
+                withFrame={renfeWithFrame}
+                className="w-full max-w-[920px] mx-auto"
+              />
+            ) : system === 'renfe-cartel' ? (
+              <RenfeStationSignCanvas
+                config={renfeSignConfig}
+                withFrame={renfeWithFrame}
+                className="w-full max-w-[1160px] mx-auto"
               />
             ) : system === 'madrid' ? (
               madridStyle === 'station' ? (
