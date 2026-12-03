@@ -127,6 +127,18 @@ import { CocheVideo } from './components/CocheVideo';
 import { CarteleriaMetro } from './components/CarteleriaMetro';
 import { AndenLedMetro } from './components/AndenLedMetro';
 import {
+  AdifPlatformCanvas,
+  AdifPlatformConfig,
+  exportAdifPlatformToMp4,
+  exportAdifPlatformToPngBlob,
+  getAdifPlatformCycleDurationSec,
+} from './components/AdifPlatformCanvas';
+import {
+  AdifStationSignCanvas,
+  AdifStationSignConfig,
+  exportAdifStationSignToPngBlob,
+} from './components/AdifStationSignCanvas';
+import {
   exportMetroMadridStationToMp4,
   exportMetroMadridStationToPngBlob,
   getMadridStationCycleDurationSec,
@@ -138,7 +150,7 @@ import {
 } from './components/MetroMadridStationCanvas';
 
 type BoardSystem = 'valencia' | 'atocha' | 'adif' | 'renfe' | 'madrid' | 'led';
-type AdifStyle = 'classic' | 'modern';
+type AdifStyle = 'classic' | 'modern' | 'platform' | 'station';
 type MadridStyle = 'station' | 'lcd';
 type ValenciaStyle = 'station' | 'coche' | 'coche-video' | 'cartel' | 'anden';
 type WorkspaceMode = 'simple' | 'video' | 'batch' | 'coche';
@@ -1072,6 +1084,154 @@ const ADIF_YELLOW_PRESETS: AdifYellowPreset[] = [
   },
 ];
 
+interface AdifPlatformPreset {
+  id: string;
+  label: string;
+  config: AdifPlatformConfig;
+}
+
+function createDefaultAdifPlatformConfig(): AdifPlatformConfig {
+  return {
+    timeText: '17:35',
+    useLiveClock: false,
+    blinkClockColon: false,
+    trainText: 'CERCANIAS C1',
+    destinationText: 'GANDIA',
+    stopsText:
+      'ALFAFAR-BENETUSSER, MASSANASSA, CATARROJA, SILLA, SOLLANA, EL ROMANI, CULLERA, TAVERNES DE LA VALLDIGNA, XERACO',
+    scrollStops: true,
+    stopsSpeedColsPerSec: 18,
+    platformNumber: '4',
+    bilingualValencian: true,
+  };
+}
+
+const ADIF_PLATFORM_PRESETS: AdifPlatformPreset[] = [
+  {
+    id: 'c1-gandia-foto',
+    label: 'C1 Gandia · Vía 4 (foto)',
+    config: createDefaultAdifPlatformConfig(),
+  },
+  {
+    id: 'c2-xativa',
+    label: 'C2 Xàtiva · Vía 2',
+    config: {
+      timeText: '18:12',
+      useLiveClock: false,
+      blinkClockColon: false,
+      trainText: 'CERCANIAS C2',
+      destinationText: 'XATIVA',
+      stopsText:
+        "ALFAFAR-BENETUSSER, CATARROJA, SILLA, BENIFAIO-ALMUSSAFES, ALGEMESI, ALZIRA, CARCAIXENT, LA POBLA LLARGA, MANUEL-L'ENOVA",
+      scrollStops: true,
+      stopsSpeedColsPerSec: 18,
+      platformNumber: '2',
+      bilingualValencian: true,
+    },
+  },
+  {
+    id: 'md-valencia-nord',
+    label: 'MD València Nord · Vía 6',
+    config: {
+      timeText: '19:05',
+      useLiveClock: false,
+      blinkClockColon: false,
+      trainText: 'MEDIA DISTANCIA',
+      destinationText: 'VALENCIA NORD',
+      stopsText: 'CASTELLO, VILA-REAL, BURRIANA, NULES, SAGUNT, VALENCIA CABANYAL',
+      scrollStops: true,
+      stopsSpeedColsPerSec: 18,
+      platformNumber: '6',
+      bilingualValencian: true,
+    },
+  },
+  {
+    id: 'c3-utiel-es',
+    label: 'C3 Utiel · Solo Español/EN',
+    config: {
+      timeText: '20:20',
+      useLiveClock: false,
+      blinkClockColon: false,
+      trainText: 'CERCANIAS C3',
+      destinationText: 'UTIEL',
+      stopsText:
+        'VALENCIA SANT ISIDRE, XIRIVELLA, ALDAIA, CHESTE, CHIVA, BUÑOL, REQUENA',
+      scrollStops: true,
+      stopsSpeedColsPerSec: 18,
+      platformNumber: '1',
+      bilingualValencian: false,
+    },
+  },
+];
+
+interface AdifStationSignPreset {
+  id: string;
+  label: string;
+  config: AdifStationSignConfig;
+}
+
+function createDefaultAdifStationConfig(): AdifStationSignConfig {
+  return {
+    stationName: 'València-Estació del Nord',
+    subtitleText: '',
+    stripeSide: 'left',
+    textAlign: 'center',
+    panelTheme: 'dark',
+  };
+}
+
+const ADIF_STATION_PRESETS: AdifStationSignPreset[] = [
+  {
+    id: 'valencia-nord-foto',
+    label: 'València-Estació del Nord (foto)',
+    config: createDefaultAdifStationConfig(),
+  },
+  {
+    id: 'valencia-cabanyal',
+    label: 'València-Cabanyal',
+    config: {
+      stationName: 'València-Cabanyal',
+      subtitleText: '',
+      stripeSide: 'left',
+      textAlign: 'center',
+      panelTheme: 'dark',
+    },
+  },
+  {
+    id: 'alfafar-benetusser',
+    label: 'Alfafar-Benetússer',
+    config: {
+      stationName: 'Alfafar-Benetússer',
+      subtitleText: '',
+      stripeSide: 'left',
+      textAlign: 'center',
+      panelTheme: 'dark',
+    },
+  },
+  {
+    id: 'madrid-atocha',
+    label: 'Madrid-Puerta de Atocha',
+    config: {
+      stationName: 'Madrid-Puerta de Atocha',
+      subtitleText: '',
+      stripeSide: 'left',
+      textAlign: 'center',
+      panelTheme: 'dark',
+    },
+  },
+  {
+    id: 'barcelona-sants',
+    label: 'Barcelona-Sants',
+    config: {
+      stationName: 'Barcelona-Sants',
+      subtitleText: '',
+      stripeSide: 'left',
+      textAlign: 'center',
+      panelTheme: 'dark',
+    },
+  },
+];
+
 interface ValenciaPreset {
   id: string;
   label: string;
@@ -1772,6 +1932,16 @@ export default function App() {
   const [adifYellowElapsedSec, setAdifYellowElapsedSec] = useState(0);
   const [adifYellowPlaying, setAdifYellowPlaying] = useState(true);
 
+  const [adifPlatformConfig, setAdifPlatformConfig] = useState<AdifPlatformConfig>(
+    createDefaultAdifPlatformConfig
+  );
+  const [adifPlatformElapsedSec, setAdifPlatformElapsedSec] = useState(0);
+  const [adifPlatformPlaying, setAdifPlatformPlaying] = useState(true);
+
+  const [adifStationConfig, setAdifStationConfig] = useState<AdifStationSignConfig>(
+    createDefaultAdifStationConfig
+  );
+
   // Renfe Media Distancia LCD mode state
   const [renfeConfig, setRenfeConfig] = useState<RenfeMdConfig>(
     createDefaultRenfeConfig
@@ -2018,6 +2188,44 @@ export default function App() {
     adifYellowPlaying,
     adifYellowIsDynamic,
     adifYellowCycleDurationSec,
+  ]);
+
+  const adifPlatformCycleDurationSec = useMemo(
+    () => getAdifPlatformCycleDurationSec(adifPlatformConfig),
+    [adifPlatformConfig]
+  );
+
+  const adifPlatformIsDynamic =
+    adifPlatformConfig.blinkClockColon ||
+    (adifPlatformConfig.scrollStops &&
+      adifPlatformConfig.stopsText.trim().length > 0);
+
+  // Live playback timer for Adif Platform LED mode
+  useEffect(() => {
+    if (
+      system !== 'adif' ||
+      adifStyle !== 'platform' ||
+      !adifPlatformPlaying ||
+      !adifPlatformIsDynamic
+    ) {
+      return;
+    }
+    let lastNow = performance.now();
+    const timer = window.setInterval(() => {
+      const now = performance.now();
+      const dt = (now - lastNow) / 1000;
+      lastNow = now;
+      setAdifPlatformElapsedSec(
+        (prev) => (prev + dt) % Math.max(1, adifPlatformCycleDurationSec)
+      );
+    }, 33);
+    return () => window.clearInterval(timer);
+  }, [
+    system,
+    adifStyle,
+    adifPlatformPlaying,
+    adifPlatformIsDynamic,
+    adifPlatformCycleDurationSec,
   ]);
 
   const renfeCycleDurationSec = useMemo(
@@ -2494,6 +2702,27 @@ export default function App() {
         triggerDownload(blob, `adif-clasico-${slug}.png`);
         return;
       }
+      if (adifStyle === 'platform') {
+        const blob = await exportAdifPlatformToPngBlob(
+          adifPlatformConfig,
+          adifPlatformElapsedSec,
+          adifWithFrame
+        );
+        if (!blob) return;
+        const slug = makeSlug(adifPlatformConfig.destinationText || 'anden');
+        triggerDownload(blob, `adif-anden-${slug}.png`);
+        return;
+      }
+      if (adifStyle === 'station') {
+        const blob = await exportAdifStationSignToPngBlob(
+          adifStationConfig,
+          adifWithFrame
+        );
+        if (!blob) return;
+        const slug = makeSlug(adifStationConfig.stationName || 'estacion');
+        triggerDownload(blob, `adif-estacion-${slug}.png`);
+        return;
+      }
       const blob = await exportAdifBoardToPngBlob(adifConfig, adifElapsedSec);
       if (!blob) return;
       const slug = makeSlug(adifConfig.boardMode === 'arrivals' ? 'llegadas' : 'salidas');
@@ -2552,6 +2781,17 @@ export default function App() {
           ? await exportAdifYellowBoardToPngBlob(
               adifYellowConfig,
               adifYellowElapsedSec
+            )
+          : adifStyle === 'platform'
+          ? await exportAdifPlatformToPngBlob(
+              adifPlatformConfig,
+              adifPlatformElapsedSec,
+              adifWithFrame
+            )
+          : adifStyle === 'station'
+          ? await exportAdifStationSignToPngBlob(
+              adifStationConfig,
+              adifWithFrame
             )
           : await exportAdifBoardToPngBlob(adifConfig, adifElapsedSec)
         : system === 'renfe'
@@ -2650,6 +2890,23 @@ export default function App() {
           blob: result.blob,
           filename: `adif-clasico-${slug}.${result.extension}`,
           extension: result.extension,
+          durationSec: result.durationSec,
+        };
+      }
+      if (adifStyle === 'platform') {
+        const result = await exportAdifPlatformToMp4({
+          config: adifPlatformConfig,
+          withFrame: adifWithFrame,
+          fps: 30,
+          onProgress: (pct) => setMp4Progress(pct),
+        });
+        const url = URL.createObjectURL(result.blob);
+        const slug = makeSlug(adifPlatformConfig.destinationText || 'anden');
+        return {
+          url,
+          blob: result.blob,
+          filename: `adif-anden-${slug}.mp4`,
+          extension: 'mp4',
           durationSec: result.durationSec,
         };
       }
@@ -3139,6 +3396,18 @@ export default function App() {
     setAdifYellowConfig((prev) => ({ ...prev, ...patch }));
   };
 
+  const handleUpdateAdifPlatformConfig = (
+    patch: Partial<AdifPlatformConfig>
+  ) => {
+    setAdifPlatformConfig((prev) => ({ ...prev, ...patch }));
+  };
+
+  const handleUpdateAdifStationConfig = (
+    patch: Partial<AdifStationSignConfig>
+  ) => {
+    setAdifStationConfig((prev) => ({ ...prev, ...patch }));
+  };
+
   const handleUpdateAdifYellowRow = (
     id: string,
     patch: Partial<AdifYellowTrainRow>
@@ -3242,6 +3511,12 @@ export default function App() {
         setAdifYellowConfig(createDefaultAdifYellowConfig());
         setAdifYellowElapsedSec(0);
         setAdifYellowPlaying(true);
+      } else if (adifStyle === 'platform') {
+        setAdifPlatformConfig(createDefaultAdifPlatformConfig());
+        setAdifPlatformElapsedSec(0);
+        setAdifPlatformPlaying(true);
+      } else if (adifStyle === 'station') {
+        setAdifStationConfig(createDefaultAdifStationConfig());
       } else {
         setAdifConfig(createDefaultAdifConfig());
         setAdifElapsedSec(0);
@@ -3296,6 +3571,7 @@ export default function App() {
     (system === 'atocha' && atochaIsDynamic) ||
     (system === 'adif' &&
       ((adifStyle === 'classic' && adifYellowIsDynamic) ||
+        (adifStyle === 'platform' && adifPlatformIsDynamic) ||
         (adifStyle === 'modern' && adifIsDynamic))) ||
     (system === 'renfe' && renfeIsDynamic) ||
     (system === 'madrid' &&
@@ -3464,6 +3740,10 @@ export default function App() {
                 : system === 'adif'
                 ? adifStyle === 'classic'
                   ? 'Pantalla clásica de salidas Adif · Cercanías / MD'
+                  : adifStyle === 'platform'
+                  ? 'Teleindicador LED de andén · Adif'
+                  : adifStyle === 'station'
+                  ? 'Cartel de estación · Adif'
                   : 'Indicador de Alta Velocidad Renfe · Adif'
                 : system === 'renfe'
                 ? 'Teleindicador Renfe Media Distancia'
@@ -3491,6 +3771,10 @@ export default function App() {
                 : system === 'adif'
                 ? adifStyle === 'classic'
                   ? 'Edita la clásica pantalla amarilla de estación con horarios, destinos, servicios Renfe (Euromed, Media distancia, Cercanías, Intercity...), vías y observaciones.'
+                  : adifStyle === 'platform'
+                  ? 'Edita la hora, el tren, el destino, las paradas desplazables en LED ámbar y el número de vía.'
+                  : adifStyle === 'station'
+                  ? 'Edita la placa horizontal de estación Adif con la franja verde lateral, el nombre y el estilo del panel.'
                   : 'Edita las salidas o llegadas, los horarios, destinos, operadores (AVE, Avant, Euromed, Alvia, iryo, OUIGO), vías y observaciones.'
                 : system === 'renfe'
                 ? 'Edita la próxima parada, el destino, el número de coche, la temperatura y la hora.'
@@ -3542,7 +3826,7 @@ export default function App() {
               <div
                 role="tablist"
                 aria-label="Estilo de panel Adif"
-                className="inline-flex rounded-lg border border-neutral-200 bg-white p-1"
+                className="inline-flex flex-wrap rounded-lg border border-neutral-200 bg-white p-1"
               >
                 <button
                   role="tab"
@@ -3569,6 +3853,32 @@ export default function App() {
                   }`}
                 >
                   Alta Velocidad
+                </button>
+                <button
+                  role="tab"
+                  aria-selected={adifStyle === 'platform'}
+                  type="button"
+                  onClick={() => setAdifStyle('platform')}
+                  className={`min-h-[38px] cursor-pointer rounded-md px-3.5 py-1.5 text-sm font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-amber-600 ${
+                    adifStyle === 'platform'
+                      ? 'bg-neutral-900 text-white'
+                      : 'text-neutral-600 hover:text-neutral-900'
+                  }`}
+                >
+                  Andén Cercanías
+                </button>
+                <button
+                  role="tab"
+                  aria-selected={adifStyle === 'station'}
+                  type="button"
+                  onClick={() => setAdifStyle('station')}
+                  className={`min-h-[38px] cursor-pointer rounded-md px-3.5 py-1.5 text-sm font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-amber-600 ${
+                    adifStyle === 'station'
+                      ? 'bg-neutral-900 text-white'
+                      : 'text-neutral-600 hover:text-neutral-900'
+                  }`}
+                >
+                  Cartel estación
                 </button>
               </div>
             )}
@@ -3804,6 +4114,19 @@ export default function App() {
                   withFrame={adifWithFrame}
                   className="w-full max-w-[820px] mx-auto"
                 />
+              ) : adifStyle === 'platform' ? (
+                <AdifPlatformCanvas
+                  config={adifPlatformConfig}
+                  elapsedSec={adifPlatformElapsedSec}
+                  withFrame={adifWithFrame}
+                  className="w-full max-w-[920px] mx-auto"
+                />
+              ) : adifStyle === 'station' ? (
+                <AdifStationSignCanvas
+                  config={adifStationConfig}
+                  withFrame={adifWithFrame}
+                  className="w-full max-w-[920px] mx-auto"
+                />
               ) : (
                 <AdifAltaVelocidadCanvas
                   config={adifConfig}
@@ -3868,6 +4191,8 @@ export default function App() {
                           : system === 'adif'
                           ? adifStyle === 'classic'
                             ? setAdifYellowPlaying((prev) => !prev)
+                            : adifStyle === 'platform'
+                            ? setAdifPlatformPlaying((prev) => !prev)
                             : setAdifPlaying((prev) => !prev)
                           : system === 'renfe'
                           ? setRenfePlaying((prev) => !prev)
@@ -3894,6 +4219,8 @@ export default function App() {
                         : system === 'adif'
                         ? adifStyle === 'classic'
                           ? adifYellowPlaying
+                          : adifStyle === 'platform'
+                          ? adifPlatformPlaying
                           : adifPlaying
                         : system === 'renfe'
                         ? renfePlaying
@@ -3928,6 +4255,8 @@ export default function App() {
                           : system === 'adif'
                           ? adifStyle === 'classic'
                             ? setAdifYellowElapsedSec(0)
+                            : adifStyle === 'platform'
+                            ? setAdifPlatformElapsedSec(0)
                             : setAdifElapsedSec(0)
                           : system === 'renfe'
                           ? setRenfeElapsedSec(0)
@@ -3975,6 +4304,8 @@ export default function App() {
                       : system === 'adif'
                       ? adifStyle === 'classic'
                         ? `${adifYellowElapsedSec.toFixed(1)}s / ${adifYellowCycleDurationSec.toFixed(1)}s`
+                        : adifStyle === 'platform'
+                        ? `${adifPlatformElapsedSec.toFixed(1)}s / ${adifPlatformCycleDurationSec.toFixed(1)}s`
                         : `${adifElapsedSec.toFixed(1)}s / ${adifCycleDurationSec.toFixed(1)}s`
                       : system === 'renfe'
                       ? `${renfeElapsedSec.toFixed(1)}s / ${renfeCycleDurationSec.toFixed(1)}s`
@@ -4056,6 +4387,8 @@ export default function App() {
                       : system === 'adif'
                       ? adifStyle === 'classic'
                         ? Math.max(0.1, adifYellowCycleDurationSec)
+                        : adifStyle === 'platform'
+                        ? Math.max(0.1, adifPlatformCycleDurationSec)
                         : Math.max(0.1, adifCycleDurationSec)
                       : system === 'renfe'
                       ? Math.max(0.1, renfeCycleDurationSec)
@@ -4078,6 +4411,8 @@ export default function App() {
                       : system === 'adif'
                       ? adifStyle === 'classic'
                         ? adifYellowElapsedSec
+                        : adifStyle === 'platform'
+                        ? adifPlatformElapsedSec
                         : adifElapsedSec
                       : system === 'renfe'
                       ? renfeElapsedSec
@@ -4104,6 +4439,9 @@ export default function App() {
                       if (adifStyle === 'classic') {
                         setAdifYellowPlaying(false);
                         setAdifYellowElapsedSec(val);
+                      } else if (adifStyle === 'platform') {
+                        setAdifPlatformPlaying(false);
+                        setAdifPlatformElapsedSec(val);
                       } else {
                         setAdifPlaying(false);
                         setAdifElapsedSec(val);
@@ -4196,6 +4534,27 @@ export default function App() {
                     <span aria-hidden="true">·</span>
                     <span className="font-mono-tabular">
                       {adifYellowConfig.rows.length} trenes
+                    </span>
+                  </>
+                ) : adifStyle === 'platform' ? (
+                  <>
+                    <span>Adif Andén</span>
+                    <span aria-hidden="true">·</span>
+                    <span className="font-mono-tabular">960 × 344 px</span>
+                    <span aria-hidden="true">·</span>
+                    <span>
+                      Vía {adifPlatformConfig.platformNumber || '—'} ·{' '}
+                      {adifPlatformConfig.destinationText || 'Sin destino'}
+                    </span>
+                  </>
+                ) : adifStyle === 'station' ? (
+                  <>
+                    <span>Adif Cartel Estación</span>
+                    <span aria-hidden="true">·</span>
+                    <span className="font-mono-tabular">960 × 156 px</span>
+                    <span aria-hidden="true">·</span>
+                    <span>
+                      {adifStationConfig.stationName || 'València-Estació del Nord'}
                     </span>
                   </>
                 ) : (
@@ -4356,7 +4715,7 @@ export default function App() {
                 <span>PNG</span>
               </button>
 
-              {!isValenciaCoche && (
+              {!isValenciaCoche && !(system === 'adif' && adifStyle === 'station') && (
               <>
               <button
                 type="button"
@@ -4725,6 +5084,457 @@ export default function App() {
                       </span>
                     </div>
                   )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ADIF PLATFORM LED WORKSPACE */}
+          {system === 'adif' && adifStyle === 'platform' && (
+            <div className="space-y-6">
+              {/* Quick Presets */}
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-neutral-200 pb-4">
+                <div>
+                  <h2 className="text-base font-semibold text-neutral-900">
+                    Teleindicador LED de andén · Adif
+                  </h2>
+                  <p className="text-xs text-neutral-500 mt-0.5">
+                    Configura la hora, el servicio, el destino, el número de vía y las paradas desplazables.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-neutral-600">
+                  <span className="text-neutral-400">Ejemplos:</span>
+                  {ADIF_PLATFORM_PRESETS.map((preset) => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => {
+                        setAdifPlatformConfig({ ...preset.config });
+                        setAdifPlatformElapsedSec(0);
+                      }}
+                      className="cursor-pointer py-1 font-medium text-neutral-700 transition-colors hover:text-[#1D5C34] hover:underline underline-offset-4 whitespace-nowrap shrink-0"
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Controls Grid */}
+              <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+                {/* Left: Time, Train, Destination, Platform */}
+                <div className="rounded-lg border border-neutral-200 bg-neutral-50/70 p-4 space-y-4 lg:col-span-7">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h3 className="text-xs font-semibold uppercase tracking-wide text-neutral-500">
+                      Datos del tren y vía
+                    </h3>
+
+                    <div className="inline-flex rounded-md border border-neutral-200 bg-white p-0.5 text-xs">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleUpdateAdifPlatformConfig({
+                            bilingualValencian: true,
+                          })
+                        }
+                        className={`cursor-pointer rounded px-2.5 py-1 font-medium transition-colors whitespace-nowrap ${
+                          adifPlatformConfig.bilingualValencian
+                            ? 'bg-neutral-900 text-white'
+                            : 'text-neutral-600 hover:text-neutral-900'
+                        }`}
+                      >
+                        Valencià + Español + EN
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleUpdateAdifPlatformConfig({
+                            bilingualValencian: false,
+                          })
+                        }
+                        className={`cursor-pointer rounded px-2.5 py-1 font-medium transition-colors whitespace-nowrap ${
+                          !adifPlatformConfig.bilingualValencian
+                            ? 'bg-neutral-900 text-white'
+                            : 'text-neutral-600 hover:text-neutral-900'
+                        }`}
+                      >
+                        Español + EN
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
+                    <div className="sm:col-span-4">
+                      <label
+                        htmlFor="adif-plat-time"
+                        className="block text-xs font-medium text-neutral-700 mb-1"
+                      >
+                        Hora (LED ámbar)
+                      </label>
+                      <input
+                        id="adif-plat-time"
+                        type="text"
+                        value={adifPlatformConfig.timeText}
+                        disabled={adifPlatformConfig.useLiveClock}
+                        onChange={(e) =>
+                          handleUpdateAdifPlatformConfig({
+                            timeText: e.target.value,
+                          })
+                        }
+                        placeholder="17:35"
+                        className="min-h-[38px] w-full rounded-md border border-neutral-300 bg-white px-3 py-1.5 text-sm font-semibold font-mono-tabular text-neutral-900 disabled:bg-neutral-100 disabled:text-neutral-400 focus:border-[#1D5C34] focus:outline-none"
+                      />
+                    </div>
+
+                    <div className="sm:col-span-5">
+                      <label
+                        htmlFor="adif-plat-train"
+                        className="block text-xs font-medium text-neutral-700 mb-1"
+                      >
+                        Tren / Servicio
+                      </label>
+                      <input
+                        id="adif-plat-train"
+                        type="text"
+                        value={adifPlatformConfig.trainText}
+                        onChange={(e) =>
+                          handleUpdateAdifPlatformConfig({
+                            trainText: e.target.value,
+                          })
+                        }
+                        placeholder="CERCANIAS C1"
+                        className="min-h-[38px] w-full rounded-md border border-neutral-300 bg-white px-3 py-1.5 text-sm font-semibold text-neutral-900 focus:border-[#1D5C34] focus:outline-none"
+                      />
+                    </div>
+
+                    <div className="sm:col-span-3">
+                      <label
+                        htmlFor="adif-plat-via"
+                        className="block text-xs font-medium text-neutral-700 mb-1"
+                      >
+                        Vía
+                      </label>
+                      <input
+                        id="adif-plat-via"
+                        type="text"
+                        maxLength={4}
+                        value={adifPlatformConfig.platformNumber}
+                        onChange={(e) =>
+                          handleUpdateAdifPlatformConfig({
+                            platformNumber: e.target.value,
+                          })
+                        }
+                        placeholder="4"
+                        className="min-h-[38px] w-full rounded-md border border-neutral-300 bg-white px-3 py-1.5 text-sm font-bold font-mono-tabular text-neutral-900 focus:border-[#1D5C34] focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="adif-plat-dest"
+                      className="block text-xs font-medium text-neutral-700 mb-1"
+                    >
+                      Destino
+                    </label>
+                    <input
+                      id="adif-plat-dest"
+                      type="text"
+                      value={adifPlatformConfig.destinationText}
+                      onChange={(e) =>
+                        handleUpdateAdifPlatformConfig({
+                          destinationText: e.target.value,
+                        })
+                      }
+                      placeholder="GANDIA"
+                      className="min-h-[38px] w-full rounded-md border border-neutral-300 bg-white px-3 py-1.5 text-sm font-semibold text-neutral-900 focus:border-[#1D5C34] focus:outline-none"
+                    />
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-4 pt-1">
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-neutral-700">
+                      <input
+                        type="checkbox"
+                        checked={adifPlatformConfig.useLiveClock}
+                        onChange={(e) =>
+                          handleUpdateAdifPlatformConfig({
+                            useLiveClock: e.target.checked,
+                          })
+                        }
+                        className="h-3.5 w-3.5 accent-[#1D5C34]"
+                      />
+                      <span>Hora actual</span>
+                    </label>
+
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-neutral-700">
+                      <input
+                        type="checkbox"
+                        checked={adifPlatformConfig.blinkClockColon}
+                        onChange={(e) =>
+                          handleUpdateAdifPlatformConfig({
+                            blinkClockColon: e.target.checked,
+                          })
+                        }
+                        className="h-3.5 w-3.5 accent-[#1D5C34]"
+                      />
+                      <span>Parpadeo :</span>
+                    </label>
+                  </div>
+                </div>
+
+                {/* Right: Scrolling stops & speed */}
+                <div className="rounded-lg border border-neutral-200 bg-neutral-50/70 p-4 space-y-4 lg:col-span-5">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-xs font-semibold uppercase tracking-wide text-neutral-500">
+                      Paradas / Observaciones (LED inferior)
+                    </h3>
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-neutral-700">
+                      <input
+                        type="checkbox"
+                        checked={adifPlatformConfig.scrollStops}
+                        onChange={(e) => {
+                          handleUpdateAdifPlatformConfig({
+                            scrollStops: e.target.checked,
+                          });
+                          setAdifPlatformElapsedSec(0);
+                        }}
+                        className="h-3.5 w-3.5 accent-[#1D5C34]"
+                      />
+                      <span>Desplazar texto</span>
+                    </label>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="adif-plat-stops"
+                      className="block text-xs font-medium text-neutral-700 mb-1"
+                    >
+                      Estaciones de parada o aviso
+                    </label>
+                    <textarea
+                      id="adif-plat-stops"
+                      rows={3}
+                      value={adifPlatformConfig.stopsText}
+                      onChange={(e) => {
+                        handleUpdateAdifPlatformConfig({
+                          stopsText: e.target.value,
+                        });
+                        setAdifPlatformElapsedSec(0);
+                      }}
+                      placeholder="ALFAFAR-BENETUSSER, MASSANASSA, CATARROJA, SILLA..."
+                      className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm font-medium text-neutral-900 focus:border-[#1D5C34] focus:outline-none"
+                    />
+                  </div>
+
+                  {adifPlatformConfig.scrollStops && (
+                    <div className="flex items-center gap-3">
+                      <label
+                        htmlFor="adif-plat-speed"
+                        className="text-xs font-medium text-neutral-700 whitespace-nowrap"
+                      >
+                        Velocidad
+                      </label>
+                      <input
+                        id="adif-plat-speed"
+                        type="range"
+                        min={8}
+                        max={40}
+                        step={2}
+                        value={adifPlatformConfig.stopsSpeedColsPerSec}
+                        onChange={(e) =>
+                          handleUpdateAdifPlatformConfig({
+                            stopsSpeedColsPerSec: Number(e.target.value),
+                          })
+                        }
+                        className="flex-1 accent-[#1D5C34] cursor-pointer"
+                      />
+                      <span className="font-mono-tabular text-xs text-neutral-600 w-16 text-right">
+                        {adifPlatformConfig.stopsSpeedColsPerSec} col/s
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ADIF STATION SIGN WORKSPACE */}
+          {system === 'adif' && adifStyle === 'station' && (
+            <div className="space-y-6">
+              {/* Quick Presets */}
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-neutral-200 pb-4">
+                <div>
+                  <h2 className="text-base font-semibold text-neutral-900">
+                    Cartel de estación · Adif
+                  </h2>
+                  <p className="text-xs text-neutral-500 mt-0.5">
+                    Placa horizontal de estación con franja verde Adif y rotulación blanca.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-neutral-600">
+                  <span className="text-neutral-400">Ejemplos:</span>
+                  {ADIF_STATION_PRESETS.map((preset) => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => setAdifStationConfig({ ...preset.config })}
+                      className="cursor-pointer py-1 font-medium text-neutral-700 transition-colors hover:text-[#1D5C34] hover:underline underline-offset-4 whitespace-nowrap shrink-0"
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+                <div className="rounded-lg border border-neutral-200 bg-neutral-50/70 p-4 space-y-4 lg:col-span-7">
+                  <h3 className="text-xs font-semibold uppercase tracking-wide text-neutral-500">
+                    Rotulación de la estación
+                  </h3>
+
+                  <div>
+                    <label
+                      htmlFor="adif-station-name"
+                      className="block text-xs font-medium text-neutral-700 mb-1"
+                    >
+                      Nombre de la estación
+                    </label>
+                    <input
+                      id="adif-station-name"
+                      type="text"
+                      value={adifStationConfig.stationName}
+                      onChange={(e) =>
+                        handleUpdateAdifStationConfig({
+                          stationName: e.target.value,
+                        })
+                      }
+                      placeholder="València-Estació del Nord"
+                      className="min-h-[40px] w-full rounded-md border border-neutral-300 bg-white px-3.5 py-2 text-sm font-semibold text-neutral-900 focus:border-[#1D5C34] focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="adif-station-sub"
+                      className="block text-xs font-medium text-neutral-700 mb-1"
+                    >
+                      Subtítulo inferior (opcional)
+                    </label>
+                    <input
+                      id="adif-station-sub"
+                      type="text"
+                      value={adifStationConfig.subtitleText}
+                      onChange={(e) =>
+                        handleUpdateAdifStationConfig({
+                          subtitleText: e.target.value,
+                        })
+                      }
+                      placeholder="Vacío por defecto"
+                      className="min-h-[38px] w-full rounded-md border border-neutral-300 bg-white px-3 py-1.5 text-sm font-medium text-neutral-900 focus:border-[#1D5C34] focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div className="rounded-lg border border-neutral-200 bg-neutral-50/70 p-4 space-y-4 lg:col-span-5">
+                  <h3 className="text-xs font-semibold uppercase tracking-wide text-neutral-500">
+                    Diseño del cartel
+                  </h3>
+
+                  <div>
+                    <span className="block text-xs font-medium text-neutral-700 mb-1.5">
+                      Franja verde Adif
+                    </span>
+                    <div className="inline-flex w-full rounded-md border border-neutral-200 bg-white p-0.5 text-xs">
+                      {(
+                        [
+                          { id: 'left', label: 'Izquierda' },
+                          { id: 'right', label: 'Derecha' },
+                          { id: 'both', label: 'Ambos lados' },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() =>
+                            handleUpdateAdifStationConfig({ stripeSide: opt.id })
+                          }
+                          className={`flex-1 cursor-pointer rounded py-1.5 font-medium transition-colors whitespace-nowrap ${
+                            adifStationConfig.stripeSide === opt.id
+                              ? 'bg-neutral-900 text-white'
+                              : 'text-neutral-600 hover:text-neutral-900'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <span className="block text-xs font-medium text-neutral-700 mb-1.5">
+                        Alineación
+                      </span>
+                      <div className="inline-flex w-full rounded-md border border-neutral-200 bg-white p-0.5 text-xs">
+                        {(
+                          [
+                            { id: 'center', label: 'Centrado' },
+                            { id: 'left', label: 'Izquierda' },
+                          ] as const
+                        ).map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() =>
+                              handleUpdateAdifStationConfig({
+                                textAlign: opt.id,
+                              })
+                            }
+                            className={`flex-1 cursor-pointer rounded py-1.5 font-medium transition-colors whitespace-nowrap ${
+                              adifStationConfig.textAlign === opt.id
+                                ? 'bg-neutral-900 text-white'
+                                : 'text-neutral-600 hover:text-neutral-900'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div>
+                      <span className="block text-xs font-medium text-neutral-700 mb-1.5">
+                        Fondo
+                      </span>
+                      <div className="inline-flex w-full rounded-md border border-neutral-200 bg-white p-0.5 text-xs">
+                        {(
+                          [
+                            { id: 'dark', label: 'Oscuro' },
+                            { id: 'green', label: 'Verde Adif' },
+                          ] as const
+                        ).map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() =>
+                              handleUpdateAdifStationConfig({
+                                panelTheme: opt.id,
+                              })
+                            }
+                            className={`flex-1 cursor-pointer rounded py-1.5 font-medium transition-colors whitespace-nowrap ${
+                              adifStationConfig.panelTheme === opt.id
+                                ? 'bg-neutral-900 text-white'
+                                : 'text-neutral-600 hover:text-neutral-900'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -8358,6 +9168,19 @@ export default function App() {
                   elapsedSec={adifYellowElapsedSec}
                   withFrame={adifWithFrame}
                   className="w-full max-w-[1040px] mx-auto"
+                />
+              ) : adifStyle === 'platform' ? (
+                <AdifPlatformCanvas
+                  config={adifPlatformConfig}
+                  elapsedSec={adifPlatformElapsedSec}
+                  withFrame={adifWithFrame}
+                  className="w-full max-w-[1160px] mx-auto"
+                />
+              ) : adifStyle === 'station' ? (
+                <AdifStationSignCanvas
+                  config={adifStationConfig}
+                  withFrame={adifWithFrame}
+                  className="w-full max-w-[1160px] mx-auto"
                 />
               ) : (
                 <AdifAltaVelocidadCanvas
