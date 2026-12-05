@@ -125,6 +125,7 @@ import {
 } from './components/MetrovalenciaCocheCanvas';
 import { CocheVideo } from './components/CocheVideo';
 import { CarteleriaMetro } from './components/CarteleriaMetro';
+import { AndenMinutosMetro } from './components/AndenMinutosMetro';
 import { AndenLedMetro } from './components/AndenLedMetro';
 import {
   AdifPlatformCanvas,
@@ -170,6 +171,8 @@ import {
   RenfeStationSignCanvas,
   RenfeStationSignConfig,
 } from './components/RenfeStationSignCanvas';
+import { PlantillasGaleria } from './components/PlantillasGaleria';
+import { CercaniasVideo } from './components/CercaniasVideo';
 
 type BoardSystem =
   | 'valencia'
@@ -654,6 +657,14 @@ interface RenfeStationSignPreset {
   label: string;
   config: Partial<RenfeStationSignConfig>;
 }
+
+const RENFE_SIGN_KIND_LABELS: Record<RenfeSignKind, string> = {
+  lines: 'Blanco con líneas de colores',
+  badges: 'Blanco con pastillas de línea',
+  station: 'Rojo con nombre de estación',
+  split: 'Mixto: estación en rojo + destino en blanco',
+  wayfinding: 'Gris de orientación (salida)',
+};
 
 const RENFE_STATION_SIGN_PRESETS: RenfeStationSignPreset[] = [
   {
@@ -2149,6 +2160,8 @@ export default function App() {
   const [adifStyle, setAdifStyle] = useState<AdifStyle>('classic');
   const [madridStyle, setMadridStyle] = useState<MadridStyle>('station');
   const [valenciaStyle, setValenciaStyle] = useState<ValenciaStyle>('station');
+  const [andenModelo, setAndenModelo] = useState<'hora' | 'minutos'>('hora');
+  const [cercaniasView, setCercaniasView] = useState<'normal' | 'video'>('normal');
   const [mode, setMode] = useState<WorkspaceMode>('simple');
 
   // Tutorial guiado: guarda lo que el usuario tenía abierto para dejarlo igual al salir
@@ -2274,6 +2287,7 @@ export default function App() {
   const [adifStationConfig, setAdifStationConfig] = useState<AdifStationSignConfig>(
     createDefaultAdifStationConfig
   );
+  const [adifStationPresetId, setAdifStationPresetId] = useState<string | null>('valencia-nord-foto');
 
   // Renfe Media Distancia LCD mode state
   const [renfeConfig, setRenfeConfig] = useState<RenfeMdConfig>(
@@ -2292,6 +2306,8 @@ export default function App() {
   // Renfe Cercanías station signage state
   const [renfeSignConfig, setRenfeSignConfig] =
     useState<RenfeStationSignConfig>(createDefaultRenfeSignConfig);
+  const [boardPresetIds, setBoardPresetIds] = useState<Record<string, string>>({});
+  const [renfeSignPresetId, setRenfeSignPresetId] = useState<string | null>(null);
 
   // Metro Madrid LCD + Station LED modes state
   const [madridConfig, setMadridConfig] = useState<MetroMadridConfig>(
@@ -2718,6 +2734,7 @@ export default function App() {
   ]);
 
   const isCocheVideo = system === 'valencia' && valenciaStyle === 'coche-video';
+  const isCercaniasVideo = system === 'cercanias' && cercaniasView === 'video';
   const isCartel = system === 'valencia' && valenciaStyle === 'cartel';
   const isAnden = system === 'valencia' && valenciaStyle === 'anden';
   const isValenciaCoche =
@@ -4110,7 +4127,7 @@ export default function App() {
               <span className="hidden sm:inline">Tutorial</span>
             </button>
             <div data-tour="descargar" className="shrink-0">
-            {isCocheVideo || isCartel || isAnden ? null : isValenciaCoche ? (
+            {isCocheVideo || isCercaniasVideo || isCartel || isAnden ? null : isValenciaCoche ? (
                 <button
                   type="button"
                   onClick={handleDownloadPng}
@@ -4195,6 +4212,8 @@ export default function App() {
                 ? 'Cartelería · Metrovalencia'
                 : isCocheVideo
                 ? 'Vídeo por pantallas · Coche Metrovalencia'
+                : isCercaniasVideo
+                ? 'Vídeo por pantallas · Tren Cercanías Renfe'
                 : isValenciaCoche
                 ? valenciaCocheConfig.part === 'foco-reducido'
                   ? 'Coche · Foco reducido Metrovalencia'
@@ -4225,11 +4244,15 @@ export default function App() {
             </h1>
             <p className="mt-1 text-sm text-neutral-600 sm:text-base">
               {isAnden
-                ? 'Panel LED de andén con las próximas salidas: hora, línea y destino. Edítalo y descarga el PNG.'
+                ? andenModelo === 'minutos'
+                  ? 'Panel LED de andén con línea, destino y minutos que bajan en tiempo real, y mensaje desplazable.'
+                  : 'Panel LED de andén con las próximas salidas: hora, línea y destino. Edítalo y descarga el PNG.'
                 : isCartel
                 ? 'Carteles de estación de Metrovalencia: elige una plantilla, edítala o diséñala libremente y descarga el PNG.'
                 : isCocheVideo
                 ? 'Crea varias pantallas del coche, haz que entren deslizándose y descarga el vídeo.'
+                : isCercaniasVideo
+                ? 'Monta la secuencia de pantallas del tren (destino, próxima parada, en estación, avisos) y descarga el vídeo.'
                 : isValenciaCoche
                 ? valenciaCocheConfig.part === 'foco-reducido'
                   ? 'Categoría Coche · Foco reducido: extremos izquierdo y derecho con LEDs rojos presentes pero sin brillar.'
@@ -4421,6 +4444,41 @@ export default function App() {
               </div>
             )}
 
+            {system === 'cercanias' && (
+              <div
+                role="tablist"
+                aria-label="Modo de la pantalla de Cercanías"
+                className="inline-flex rounded-lg border border-neutral-200 bg-white p-1"
+              >
+                <button
+                  role="tab"
+                  aria-selected={cercaniasView === 'normal'}
+                  type="button"
+                  onClick={() => setCercaniasView('normal')}
+                  className={`min-h-[38px] cursor-pointer rounded-md px-3.5 py-1.5 text-sm font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-amber-600 ${
+                    cercaniasView === 'normal'
+                      ? 'bg-neutral-900 text-white'
+                      : 'text-neutral-600 hover:text-neutral-900'
+                  }`}
+                >
+                  Pantalla normal
+                </button>
+                <button
+                  role="tab"
+                  aria-selected={cercaniasView === 'video'}
+                  type="button"
+                  onClick={() => setCercaniasView('video')}
+                  className={`min-h-[38px] cursor-pointer rounded-md px-3.5 py-1.5 text-sm font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-amber-600 ${
+                    cercaniasView === 'video'
+                      ? 'bg-neutral-900 text-white'
+                      : 'text-neutral-600 hover:text-neutral-900'
+                  }`}
+                >
+                  Vídeo por pantallas
+                </button>
+              </div>
+            )}
+
             {system === 'valencia' && (
               <div
                 role="tablist"
@@ -4573,9 +4631,41 @@ export default function App() {
         </div>
 
         {isCocheVideo && <CocheVideo conMarco={valenciaWithFrame} />}
+        {isCercaniasVideo && <CercaniasVideo base={cercaniasConfig} conMarco={renfeWithFrame} />}
         {isCartel && <CarteleriaMetro />}
-        {isAnden && <AndenLedMetro />}
-        {!isCocheVideo && !isCartel && !isAnden && (
+        {isAnden && (
+          <div
+            role="tablist"
+            aria-label="Modelo de panel de andén"
+            className="mb-4 inline-flex rounded-lg border border-neutral-200 bg-white p-1"
+          >
+            <button
+              role="tab"
+              aria-selected={andenModelo === 'hora'}
+              type="button"
+              onClick={() => setAndenModelo('hora')}
+              className={`min-h-[38px] cursor-pointer rounded-md px-3.5 py-1.5 text-sm font-medium transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-amber-600 ${
+                andenModelo === 'hora' ? 'bg-neutral-900 text-white' : 'text-neutral-600 hover:text-neutral-900'
+              }`}
+            >
+              Con hora
+            </button>
+            <button
+              role="tab"
+              aria-selected={andenModelo === 'minutos'}
+              type="button"
+              onClick={() => setAndenModelo('minutos')}
+              className={`min-h-[38px] cursor-pointer rounded-md px-3.5 py-1.5 text-sm font-medium transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-amber-600 ${
+                andenModelo === 'minutos' ? 'bg-neutral-900 text-white' : 'text-neutral-600 hover:text-neutral-900'
+              }`}
+            >
+              Con minutos
+            </button>
+          </div>
+        )}
+        {isAnden && andenModelo === 'hora' && <AndenLedMetro />}
+        {isAnden && andenModelo === 'minutos' && <AndenMinutosMetro />}
+        {!isCocheVideo && !isCercaniasVideo && !isCartel && !isAnden && (
         <>
         {/* Hero Preview Stage */}
         <section
@@ -5361,22 +5451,6 @@ export default function App() {
                   </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-neutral-600">
-                  <span className="text-neutral-400">Ejemplos:</span>
-                  {ATOCHA_PRESETS.map((preset) => (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      onClick={() => {
-                        handleUpdateAtochaConfig(preset.config);
-                        setAtochaElapsedSec(0);
-                      }}
-                      className="cursor-pointer py-1 font-medium text-neutral-700 transition-colors hover:text-[#E21A22] hover:underline underline-offset-4 whitespace-nowrap shrink-0"
-                    >
-                      {preset.label}
-                    </button>
-                  ))}
-                </div>
               </div>
 
               <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
@@ -5652,6 +5726,24 @@ export default function App() {
                   )}
                 </div>
               </div>
+              <PlantillasGaleria
+                selectedId={boardPresetIds['atocha'] ?? null}
+                onSelect={(id) => {
+                  const preset = ATOCHA_PRESETS.find((p) => p.id === id);
+                  if (!preset) return;
+                  setBoardPresetIds((prev) => ({ ...prev, 'atocha': id }));
+                  setAtochaConfig({ ...createDefaultAtochaConfig(), ...preset.config });
+                  setAtochaElapsedSec(0);
+                }}
+                items={ATOCHA_PRESETS.map((preset) => ({
+                  id: preset.id,
+                  title: preset.label,
+                  meta: 'Cercanías Atocha · Teleindicador de andén',
+                  preview: (
+                    <AtochaCercaniasCanvas config={{ ...createDefaultAtochaConfig(), ...preset.config }} elapsedSec={0} withFrame={false} className="w-full" />
+                  ),
+                }))}
+              />
             </div>
           )}
 
@@ -5669,22 +5761,6 @@ export default function App() {
                   </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-neutral-600">
-                  <span className="text-neutral-400">Ejemplos:</span>
-                  {ADIF_PLATFORM_PRESETS.map((preset) => (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      onClick={() => {
-                        setAdifPlatformConfig({ ...preset.config });
-                        setAdifPlatformElapsedSec(0);
-                      }}
-                      className="cursor-pointer py-1 font-medium text-neutral-700 transition-colors hover:text-[#1D5C34] hover:underline underline-offset-4 whitespace-nowrap shrink-0"
-                    >
-                      {preset.label}
-                    </button>
-                  ))}
-                </div>
               </div>
 
               {/* Controls Grid */}
@@ -5922,6 +5998,24 @@ export default function App() {
                   )}
                 </div>
               </div>
+              <PlantillasGaleria
+                selectedId={boardPresetIds['adif-platform'] ?? null}
+                onSelect={(id) => {
+                  const preset = ADIF_PLATFORM_PRESETS.find((p) => p.id === id);
+                  if (!preset) return;
+                  setBoardPresetIds((prev) => ({ ...prev, 'adif-platform': id }));
+                  setAdifPlatformConfig({ ...preset.config });
+                  setAdifPlatformElapsedSec(0);
+                }}
+                items={ADIF_PLATFORM_PRESETS.map((preset) => ({
+                  id: preset.id,
+                  title: preset.label,
+                  meta: 'Adif · Teleindicador LED de andén',
+                  preview: (
+                    <AdifPlatformCanvas config={preset.config} elapsedSec={0} withFrame={false} className="w-full" />
+                  ),
+                }))}
+              />
             </div>
           )}
 
@@ -5937,20 +6031,6 @@ export default function App() {
                   <p className="text-xs text-neutral-500 mt-0.5">
                     Placa horizontal de estación con franja verde Adif y rotulación blanca.
                   </p>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-neutral-600">
-                  <span className="text-neutral-400">Ejemplos:</span>
-                  {ADIF_STATION_PRESETS.map((preset) => (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      onClick={() => setAdifStationConfig({ ...preset.config })}
-                      className="cursor-pointer py-1 font-medium text-neutral-700 transition-colors hover:text-[#1D5C34] hover:underline underline-offset-4 whitespace-nowrap shrink-0"
-                    >
-                      {preset.label}
-                    </button>
-                  ))}
                 </div>
               </div>
 
@@ -6103,6 +6183,24 @@ export default function App() {
                   </div>
                 </div>
               </div>
+              <PlantillasGaleria
+                selectedId={adifStationPresetId}
+                onSelect={(id) => {
+                  const preset = ADIF_STATION_PRESETS.find((p) => p.id === id);
+                  if (!preset) return;
+                  setAdifStationPresetId(id);
+                  setAdifStationConfig({ ...preset.config });
+                }}
+                items={ADIF_STATION_PRESETS.map((preset) => ({
+                  id: preset.id,
+                  title: preset.label,
+                  description: preset.config.panelTheme === 'green' ? 'Placa verde Adif clásica' : 'Placa oscura con franja verde Adif',
+                  meta: 'Adif · Cartel de estación · 960 × 156 px',
+                  preview: (
+                    <AdifStationSignCanvas config={preset.config} withFrame={false} className="w-full" />
+                  ),
+                }))}
+              />
             </div>
           )}
 
@@ -6120,25 +6218,6 @@ export default function App() {
                   </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-neutral-600">
-                  <span className="text-neutral-400">Ejemplos:</span>
-                  {ADIF_YELLOW_PRESETS.map((preset) => (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      onClick={() => {
-                        setAdifYellowConfig({
-                          ...preset.config,
-                          rows: preset.config.rows.map((r) => ({ ...r })),
-                        });
-                        setAdifYellowElapsedSec(0);
-                      }}
-                      className="cursor-pointer py-1 font-medium text-neutral-700 transition-colors hover:text-[#1D5C34] hover:underline underline-offset-4 whitespace-nowrap shrink-0"
-                    >
-                      {preset.label}
-                    </button>
-                  ))}
-                </div>
               </div>
 
               {/* Header & Clock Toolbar */}
@@ -6419,6 +6498,24 @@ export default function App() {
                 </div>
               )}
               </div>
+              <PlantillasGaleria
+                selectedId={boardPresetIds['adif-yellow'] ?? null}
+                onSelect={(id) => {
+                  const preset = ADIF_YELLOW_PRESETS.find((p) => p.id === id);
+                  if (!preset) return;
+                  setBoardPresetIds((prev) => ({ ...prev, 'adif-yellow': id }));
+                  setAdifYellowConfig({ ...preset.config, rows: preset.config.rows.map((r) => ({ ...r })) });
+                  setAdifYellowElapsedSec(0);
+                }}
+                items={ADIF_YELLOW_PRESETS.map((preset) => ({
+                  id: preset.id,
+                  title: preset.label,
+                  meta: 'Adif · Pantalla clásica amarilla',
+                  preview: (
+                    <AdifYellowBoardCanvas config={preset.config} elapsedSec={0} withFrame={false} className="w-full" />
+                  ),
+                }))}
+              />
             </div>
           )}
 
@@ -6436,25 +6533,6 @@ export default function App() {
                   </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-neutral-600">
-                  <span className="text-neutral-400">Ejemplos:</span>
-                  {ADIF_PRESETS.map((preset) => (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      onClick={() => {
-                        setAdifConfig({
-                          ...preset.config,
-                          rows: preset.config.rows.map((r) => ({ ...r })),
-                        });
-                        setAdifElapsedSec(0);
-                      }}
-                      className="cursor-pointer py-1 font-medium text-neutral-700 transition-colors hover:text-[#1D5C34] hover:underline underline-offset-4 whitespace-nowrap shrink-0"
-                    >
-                      {preset.label}
-                    </button>
-                  ))}
-                </div>
               </div>
 
               {/* Header & Clock Toolbar */}
@@ -6774,6 +6852,24 @@ export default function App() {
                 </div>
               )}
               </div>
+              <PlantillasGaleria
+                selectedId={boardPresetIds['adif-av'] ?? null}
+                onSelect={(id) => {
+                  const preset = ADIF_PRESETS.find((p) => p.id === id);
+                  if (!preset) return;
+                  setBoardPresetIds((prev) => ({ ...prev, 'adif-av': id }));
+                  setAdifConfig({ ...preset.config, rows: preset.config.rows.map((r) => ({ ...r })) });
+                  setAdifElapsedSec(0);
+                }}
+                items={ADIF_PRESETS.map((preset) => ({
+                  id: preset.id,
+                  title: preset.label,
+                  meta: 'Adif · Panel Alta Velocidad',
+                  preview: (
+                    <AdifAltaVelocidadCanvas config={preset.config} elapsedSec={0} withFrame={false} className="w-full" />
+                  ),
+                }))}
+              />
             </div>
           )}
 
@@ -6791,22 +6887,6 @@ export default function App() {
                   </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-neutral-600">
-                  <span className="text-neutral-400">Ejemplos:</span>
-                  {RENFE_PRESETS.map((preset) => (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      onClick={() => {
-                        handleUpdateRenfeConfig(preset.config);
-                        setRenfeElapsedSec(0);
-                      }}
-                      className="cursor-pointer py-1 font-medium text-neutral-700 transition-colors hover:text-[#7E0063] hover:underline underline-offset-4 whitespace-nowrap shrink-0"
-                    >
-                      {preset.label}
-                    </button>
-                  ))}
-                </div>
               </div>
 
               {/* Screen mode + Central message */}
@@ -7415,6 +7495,24 @@ export default function App() {
                   className="w-full rounded-md border border-neutral-300 bg-white px-3.5 py-2.5 text-sm font-medium text-neutral-900 focus:border-[#7E0063] focus:outline-none"
                 />
               </div>
+              <PlantillasGaleria
+                selectedId={boardPresetIds['renfe-md'] ?? null}
+                onSelect={(id) => {
+                  const preset = RENFE_PRESETS.find((p) => p.id === id);
+                  if (!preset) return;
+                  setBoardPresetIds((prev) => ({ ...prev, 'renfe-md': id }));
+                  setRenfeConfig({ ...createDefaultRenfeConfig(), ...preset.config });
+                  setRenfeElapsedSec(0);
+                }}
+                items={RENFE_PRESETS.map((preset) => ({
+                  id: preset.id,
+                  title: preset.label,
+                  meta: 'Renfe Media Distancia · Pantalla interior',
+                  preview: (
+                    <RenfeMediaDistanciaCanvas config={{ ...createDefaultRenfeConfig(), ...preset.config }} elapsedSec={0} withFrame={false} className="w-full" />
+                  ),
+                }))}
+              />
             </div>
           )}
 
@@ -7432,24 +7530,6 @@ export default function App() {
                   </p>
                 </div>
 
-                <div className="flex flex-wrap gap-1.5">
-                  {CERCANIAS_TRAIN_PRESETS.map((preset) => (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      onClick={() => {
-                        setCercaniasConfig((prev) => ({
-                          ...prev,
-                          ...preset.config,
-                        }));
-                        setCercaniasElapsedSec(0);
-                      }}
-                      className="cursor-pointer rounded-md border border-neutral-200 bg-neutral-50 px-2.5 py-1.5 text-xs font-medium text-neutral-700 transition-colors hover:border-neutral-400 hover:bg-neutral-100 whitespace-nowrap shrink-0"
-                    >
-                      {preset.label}
-                    </button>
-                  ))}
-                </div>
               </div>
 
               <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
@@ -8648,6 +8728,24 @@ export default function App() {
                   </button>
                 </div>
               </div>
+              <PlantillasGaleria
+                selectedId={boardPresetIds['cercanias-tren'] ?? null}
+                onSelect={(id) => {
+                  const preset = CERCANIAS_TRAIN_PRESETS.find((p) => p.id === id);
+                  if (!preset) return;
+                  setBoardPresetIds((prev) => ({ ...prev, 'cercanias-tren': id }));
+                  setCercaniasConfig({ ...createDefaultCercaniasConfig(), ...preset.config });
+                  setCercaniasElapsedSec(0);
+                }}
+                items={CERCANIAS_TRAIN_PRESETS.map((preset) => ({
+                  id: preset.id,
+                  title: preset.label,
+                  meta: 'Renfe Cercanías · Pantalla de tren Civia',
+                  preview: (
+                    <RenfeCercaniasTrainCanvas config={{ ...createDefaultCercaniasConfig(), ...preset.config }} elapsedSec={0} withFrame={false} className="w-full" />
+                  ),
+                }))}
+              />
             </div>
           )}
 
@@ -8665,26 +8763,6 @@ export default function App() {
                   </p>
                 </div>
 
-                <div className="flex flex-wrap gap-1.5">
-                  {RENFE_STATION_SIGN_PRESETS.map((preset) => (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      onClick={() =>
-                        setRenfeSignConfig((prev) => ({
-                          ...prev,
-                          customBgColor: undefined,
-                          customBgColor2: undefined,
-                          customTextColor: undefined,
-                          ...preset.config,
-                        }))
-                      }
-                      className="cursor-pointer rounded-md border border-neutral-200 bg-neutral-50 px-2.5 py-1.5 text-xs font-medium text-neutral-700 transition-colors hover:border-neutral-400 hover:bg-neutral-100 whitespace-nowrap shrink-0"
-                    >
-                      {preset.label}
-                    </button>
-                  ))}
-                </div>
               </div>
 
               {/* Selector de tipo de cartel */}
@@ -10180,6 +10258,28 @@ export default function App() {
                   </div>
                 </div>
               </div>
+              <PlantillasGaleria
+                selectedId={renfeSignPresetId}
+                onSelect={(id) => {
+                  const preset = RENFE_STATION_SIGN_PRESETS.find((p) => p.id === id);
+                  if (!preset) return;
+                  setRenfeSignPresetId(id);
+                  setRenfeSignConfig({ ...createDefaultRenfeSignConfig(), ...preset.config });
+                }}
+                items={RENFE_STATION_SIGN_PRESETS.map((preset) => ({
+                  id: preset.id,
+                  title: preset.label,
+                  description: RENFE_SIGN_KIND_LABELS[preset.config.signKind ?? 'lines'],
+                  meta: `Renfe Cercanías · ${preset.config.signWidth ?? 960} × ${preset.config.signHeight ?? 156} px`,
+                  preview: (
+                    <RenfeStationSignCanvas
+                      config={{ ...createDefaultRenfeSignConfig(), ...preset.config }}
+                      withFrame={false}
+                      className="w-full"
+                    />
+                  ),
+                }))}
+              />
             </div>
           )}
 

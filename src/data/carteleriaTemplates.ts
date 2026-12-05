@@ -516,6 +516,16 @@ export const CARTELERIA_CATALOG: CarteleriaCatalogItem[] = [
     config: { ...BASE, signType: 'pictogram', sizeVariant: '180x180', showLogo: false, lines: [], pictograms: ['litter'] },
   },
   {
+    id: 'placa-publicidad',
+    title: 'Placa de publicidad',
+    category: 'avisos',
+    fgvRef: 'Marco publicitario de andén',
+    dimensionsMm: '1200 × 860 mm',
+    sizeNote: 'Fondo blanco libre para poner cualquier contenido',
+    description: 'Marco oscuro de publicidad con fondo blanco. Ábrela en el editor libre y añade textos, pictogramas o formas encima.',
+    config: { ...BASE, signType: 'ad-panel', sizeVariant: '1200x860', showLogo: false, lines: [] },
+  },
+  {
     id: 'aviso-puerta-fuera-servicio',
     title: 'Aviso · Puerta fuera de servicio',
     category: 'avisos',

@@ -46,6 +46,7 @@ const TIPOS: [CarteleriaSignType, string][] = [
   ['train-capacity', 'Aforo tren'],
   ['authority-notice', 'Aviso Agente Autoridad'],
   ['door-out-notice', 'Puerta fuera servicio'],
+  ['ad-panel', 'Placa publicidad'],
 ];
 
 const FLECHAS: [CarteleriaArrow, string][] = [

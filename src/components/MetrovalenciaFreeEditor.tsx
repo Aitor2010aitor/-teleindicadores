@@ -5,6 +5,7 @@ import {
   Copy,
   Download,
   Eye,
+  ImagePlus,
   Move,
   Plane,
   Plus,
@@ -32,6 +33,8 @@ import {
   drawTrainCapacityPlate,
   drawAuthorityPlate,
   drawDoorOutPlate,
+  drawAdPanelPlate,
+  AD_PANEL_WINDOW,
   resolveFontStack,
   type CarteleriaArrow,
   type CarteleriaFontStyle,
@@ -51,7 +54,8 @@ export type FreeElementType =
   | 'arrow'
   | 'plane'
   | 'prohibit'
-  | 'rect';
+  | 'rect'
+  | 'image';
 
 export interface FreeSignElement {
   id: string;
@@ -65,7 +69,7 @@ export interface FreeSignElement {
   lineId?: string;
   pictogramId?: CarteleriaSquarePictogramId;
   viaNumber?: string;
-  plateKind?: 'train-capacity' | 'authority-notice' | 'door-out-notice';
+  plateKind?: 'train-capacity' | 'authority-notice' | 'door-out-notice' | 'ad-panel';
   text?: string;
   fontSize?: number;
   fontStyle?: CarteleriaFontStyle;
@@ -75,6 +79,7 @@ export interface FreeSignElement {
   cornerRadius?: number;
   strokeWidth?: number;
   strokeColor?: string;
+  imageSrc?: string;
 }
 
 interface MetrovalenciaFreeEditorProps {
@@ -116,6 +121,8 @@ function buildElementsFromCarteleriaConfig(
       ? '1000x300'
       : config.signType === 'door-out-notice'
       ? '300x420'
+      : config.signType === 'ad-panel'
+      ? '1200x860'
       : config.signType === 'round'
       ? 'd600'
       : config.signType === 'warning'
@@ -308,11 +315,11 @@ function buildElementsFromCarteleriaConfig(
     return { sizeId, bgColor, elements };
   }
 
-  if (signType === 'train-capacity' || signType === 'authority-notice' || signType === 'door-out-notice') {
+  if (signType === 'train-capacity' || signType === 'authority-notice' || signType === 'door-out-notice' || signType === 'ad-panel') {
     elements.push({
       id: makeId('plate'),
       type: 'plate',
-      label: signType === 'train-capacity' ? 'Aforo del tren' : signType === 'door-out-notice' ? 'Puerta fuera de servicio' : 'Aviso Agente de la Autoridad',
+      label: signType === 'ad-panel' ? 'Placa de publicidad' : signType === 'train-capacity' ? 'Aforo del tren' : signType === 'door-out-notice' ? 'Puerta fuera de servicio' : 'Aviso Agente de la Autoridad',
       x: dims.width / 2,
       y: dims.height / 2,
       width: dims.width,
@@ -560,6 +567,35 @@ function buildElementsFromCarteleriaConfig(
   return { sizeId, bgColor, elements };
 }
 
+// Caché de imágenes subidas por el usuario (clave: data URL)
+const userImageCache = new Map<string, HTMLImageElement>();
+let userImageListener: (() => void) | null = null;
+
+function getUserImage(src: string): HTMLImageElement | null {
+  let img = userImageCache.get(src);
+  if (!img) {
+    img = new Image();
+    img.onload = () => userImageListener?.();
+    img.src = src;
+    userImageCache.set(src, img);
+  }
+  return img.complete && img.naturalWidth > 0 ? img : null;
+}
+
+/** Rectángulo blanco (coordenadas del lienzo) de la placa de publicidad, si la hay. */
+function getAdPanelWindowRect(el: FreeSignElement) {
+  const left = el.x - el.width / 2;
+  const top = el.y - el.height / 2;
+  const sx = el.width / 1200;
+  const sy = el.height / 860;
+  return {
+    x: left + AD_PANEL_WINDOW.x * sx,
+    y: top + AD_PANEL_WINDOW.y * sy,
+    w: AD_PANEL_WINDOW.w * sx,
+    h: AD_PANEL_WINDOW.h * sy,
+  };
+}
+
 function drawFreeElement(
   ctx: CanvasRenderingContext2D,
   el: FreeSignElement,
@@ -589,10 +625,20 @@ function drawFreeElement(
   } else if (el.type === 'plate') {
     if (el.plateKind === 'train-capacity') {
       drawTrainCapacityPlate(ctx, -el.width / 2, -el.height / 2, el.width, el.height);
+    } else if (el.plateKind === 'ad-panel') {
+      drawAdPanelPlate(ctx, -el.width / 2, -el.height / 2, el.width, el.height);
     } else if (el.plateKind === 'door-out-notice') {
       drawDoorOutPlate(ctx, -el.width / 2, -el.height / 2, el.width, el.height);
     } else {
       drawAuthorityPlate(ctx, -el.width / 2, -el.height / 2, el.width, el.height);
+    }
+  } else if (el.type === 'image') {
+    const img = el.imageSrc ? getUserImage(el.imageSrc) : null;
+    if (img) {
+      ctx.drawImage(img, -el.width / 2, -el.height / 2, el.width, el.height);
+    } else {
+      ctx.fillStyle = '#E5E7EB';
+      ctx.fillRect(-el.width / 2, -el.height / 2, el.width, el.height);
     }
   } else if (el.type === 'aviso-image') {
     const av = getLoadedAvisoTranvia();
@@ -747,10 +793,22 @@ export function MetrovalenciaFreeEditor({
       ctx.lineWidth = 2;
       ctx.strokeRect(1, 1, canvasW - 2, canvasH - 2);
 
-      // Draw all layers
+      // Draw all layers. Lo que va encima de una placa de publicidad
+      // solo se ve dentro de su zona blanca (el marco negro lo tapa).
+      let clipped = false;
       for (const el of elements) {
         drawFreeElement(ctx, el, bgColor);
+        if (el.type === 'plate' && el.plateKind === 'ad-panel' && !el.rotation) {
+          if (clipped) ctx.restore();
+          const r = getAdPanelWindowRect(el);
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(r.x, r.y, r.w, r.h);
+          ctx.clip();
+          clipped = true;
+        }
       }
+      if (clipped) ctx.restore();
 
       if (includeOverlay) {
         // Snap center guides while dragging
@@ -961,6 +1019,65 @@ export function MetrovalenciaFreeEditor({
     setElements((prev) =>
       prev.map((el) => (el.id === selectedId ? { ...el, ...patch } : el))
     );
+  };
+
+  useEffect(() => {
+    userImageListener = () => setIconsReadyTick((t) => t + 1);
+    return () => {
+      userImageListener = null;
+    };
+  }, []);
+
+  const imageInputRef = useRef<HTMLInputElement | null>(null);
+
+  /** Rectángulo de referencia para encajar imágenes: zona blanca de la placa o todo el lienzo. */
+  const getFitArea = () => {
+    const panel = elements.find((e) => e.type === 'plate' && e.plateKind === 'ad-panel');
+    return panel ? getAdPanelWindowRect(panel) : { x: 0, y: 0, w: canvasW, h: canvasH };
+  };
+
+  const handleImageFile = (file: File | undefined) => {
+    if (!file || !file.type.startsWith('image/')) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const src = String(reader.result);
+      const img = new Image();
+      img.onload = () => {
+        userImageCache.set(src, img);
+        const area = getFitArea();
+        const scale = Math.min(area.w / img.naturalWidth, area.h / img.naturalHeight);
+        addElement({
+          id: makeId('img'),
+          type: 'image',
+          label: file.name || 'Imagen',
+          x: Math.round(area.x + area.w / 2),
+          y: Math.round(area.y + area.h / 2),
+          width: Math.round(img.naturalWidth * scale),
+          height: Math.round(img.naturalHeight * scale),
+          rotation: 0,
+          imageSrc: src,
+        });
+      };
+      img.src = src;
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const fitSelectedImage = (mode: 'contain' | 'cover') => {
+    if (!selectedElement) return;
+    const area = getFitArea();
+    const ratio = selectedElement.width / Math.max(1, selectedElement.height);
+    const areaRatio = area.w / area.h;
+    const byWidth = mode === 'contain' ? ratio >= areaRatio : ratio < areaRatio;
+    const w = byWidth ? area.w : area.h * ratio;
+    const h = byWidth ? area.w / ratio : area.h;
+    updateSelected({
+      x: Math.round(area.x + area.w / 2),
+      y: Math.round(area.y + area.h / 2),
+      width: Math.round(w),
+      height: Math.round(h),
+      rotation: 0,
+    });
   };
 
   const addElement = (el: FreeSignElement) => {
@@ -1339,6 +1456,24 @@ export function MetrovalenciaFreeEditor({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <input
+            ref={imageInputRef}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={(e) => {
+              handleImageFile(e.target.files?.[0]);
+              e.target.value = '';
+            }}
+          />
+          <button
+            type="button"
+            onClick={() => imageInputRef.current?.click()}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-sky-300 bg-sky-50 px-2.5 py-1.5 text-xs font-semibold text-sky-800 hover:bg-sky-100 whitespace-nowrap shrink-0"
+          >
+            <ImagePlus className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Insertar imagen</span>
+          </button>
           <button
             type="button"
             onClick={handleAddText}
@@ -1584,6 +1719,25 @@ export function MetrovalenciaFreeEditor({
                 </div>
               )}
 
+              {selectedElement.type === 'image' && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => fitSelectedImage('contain')}
+                    className="cursor-pointer rounded border border-neutral-200 bg-white px-2 py-1 text-[11px] font-medium text-neutral-700 hover:bg-neutral-100"
+                  >
+                    Encajar en lo blanco
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => fitSelectedImage('cover')}
+                    className="cursor-pointer rounded border border-neutral-200 bg-white px-2 py-1 text-[11px] font-medium text-neutral-700 hover:bg-neutral-100"
+                  >
+                    Rellenar todo lo blanco
+                  </button>
+                </div>
+              )}
+
               {selectedElement.type === 'via-badge' && (
                 <div>
                   <label
@@ -1620,7 +1774,7 @@ export function MetrovalenciaFreeEditor({
                     id="free-size-range"
                     type="range"
                     min={selectedElement.type === 'text' ? 20 : 32}
-                    max={selectedElement.type === 'text' ? 240 : Math.max(400, canvasW)}
+                    max={selectedElement.type === 'text' ? 240 : selectedElement.type === 'image' ? canvasW * 3 : Math.max(400, canvasW)}
                     value={
                       selectedElement.type === 'text'
                         ? selectedElement.fontSize ?? 120

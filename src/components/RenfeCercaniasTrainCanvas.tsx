@@ -551,8 +551,15 @@ export async function exportRenfeCercaniasToMp4(options: {
   withFrame?: boolean;
   fps?: number;
   onProgress?: (pct: number) => void;
+  /** Para vídeos por pantallas: duración total y qué pintar en cada instante. */
+  durationSec?: number;
+  getFrame?: (t: number) => { config: RenfeCercaniasTrainConfig; elapsed: number };
 }): Promise<{ blob: Blob; extension: 'mp4' | 'webm'; durationSec: number }> {
-  const { config, loops = 1, withFrame = false, fps = 30, onProgress } = options;
+  const { config, loops = 1, withFrame = false, fps = 30, onProgress, durationSec, getFrame } = options;
+  const drawAt = (cv: HTMLCanvasElement, t: number) => {
+    const f = getFrame ? getFrame(t) : { config, elapsed: t };
+    drawRenfeCercaniasTrainToCanvas(cv, f.config, f.elapsed, 1, withFrame);
+  };
 
   if (typeof document !== 'undefined' && document.fonts) {
     await Promise.allSettled([
@@ -565,7 +572,8 @@ export async function exportRenfeCercaniasToMp4(options: {
   }
 
   const cycleDuration = getRenfeCercaniasCycleDurationSec(config);
-  const totalDurationSec = Math.max(2, cycleDuration * Math.max(1, loops));
+  const totalDurationSec =
+    durationSec ?? Math.max(2, cycleDuration * Math.max(1, loops));
   const width = LOGICAL_WIDTH;
   const height = LOGICAL_HEIGHT;
   const canvas = document.createElement('canvas');
@@ -600,7 +608,7 @@ export async function exportRenfeCercaniasToMp4(options: {
       const frameDurationUs = Math.round(1_000_000 / fps);
       for (let i = 0; i < totalFrames; i++) {
         if (encoderError) throw encoderError;
-        drawRenfeCercaniasTrainToCanvas(canvas, config, i / fps, 1, withFrame);
+        drawAt(canvas, i / fps);
         const frame = new VideoFrame(canvas, {
           timestamp: i * frameDurationUs,
           duration: frameDurationUs,
@@ -666,7 +674,7 @@ export async function exportRenfeCercaniasToMp4(options: {
   await new Promise<void>((resolve) => {
     const tick = (now: number) => {
       const elapsedMs = now - startMs;
-      drawRenfeCercaniasTrainToCanvas(canvas, config, elapsedMs / 1000, 1, withFrame);
+      drawAt(canvas, Math.min(elapsedMs / 1000, totalDurationSec - 0.001));
       onProgress?.(Math.min(99, Math.round((elapsedMs / durationMs) * 100)));
       if (elapsedMs < durationMs) {
         requestAnimationFrame(tick);

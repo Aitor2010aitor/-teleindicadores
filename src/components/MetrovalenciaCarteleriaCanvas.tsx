@@ -44,6 +44,7 @@ export type CarteleriaSizeVariant =
   | '740x200'
   | '1000x300'
   | '300x420'
+  | '1200x860'
   | 'custom';
 export type CarteleriaSignType =
   | 'station'
@@ -58,7 +59,8 @@ export type CarteleriaSignType =
   | 'via-vertical'
   | 'train-capacity'
   | 'authority-notice'
-  | 'door-out-notice';
+  | 'door-out-notice'
+  | 'ad-panel';
 
 export type CarteleriaSquarePictogramId =
   | 'pmr'
@@ -595,6 +597,15 @@ export const CARTELERIA_SIZE_SPECS: CarteleriaSizeSpec[] = [
     canvasHeight: 420,
   },
   {
+    id: '1200x860',
+    label: '1200 × 860 mm · Placa de publicidad',
+    dimensionsMm: '1200 × 860 mm',
+    fgvRef: 'Marco publicitario de andén',
+    kind: 'horizontal',
+    canvasWidth: 1200,
+    canvasHeight: 860,
+  },
+  {
     id: '300x560',
     label: '300 × 560 mm · Placa vertical de vía',
     dimensionsMm: '300 × 560 mm',
@@ -636,6 +647,7 @@ export function getCarteleriaDimensions(config: MetrovalenciaCarteleriaConfig): 
   if (type === 'via-vertical') return { width: 300, height: 560 };
   if (type === 'train-capacity') return { width: 740, height: 200 };
   if (type === 'door-out-notice') return { width: 300, height: 420 };
+  if (type === 'ad-panel') return { width: 1200, height: 860 };
   if (type === 'authority-notice') return { width: 1000, height: 300 };
   if (type === 'pictogram') {
     const count = Math.max(1, config.pictograms?.length ?? 1);
@@ -700,6 +712,7 @@ export function getCarteleriaOfficialSizeLabel(
   if (type === 'via-vertical') return '300 × 560 mm';
   if (type === 'train-capacity') return '740 × 200 mm';
   if (type === 'door-out-notice') return '300 × 420 mm';
+  if (type === 'ad-panel') return '1200 × 860 mm';
   if (type === 'authority-notice') return '1000 × 300 mm';
   if (type === 'pictogram') {
     const count = Math.max(1, config.pictograms?.length ?? 1);
@@ -1237,6 +1250,45 @@ export function drawAuthorityPlate(
       drawSegLine(ctx, segs, col.x, 40 + i * 25, 15.5, fontFamily);
     });
   }
+  ctx.restore();
+}
+
+/** Zona blanca visible de la placa de publicidad, en unidades de la rejilla 1200 × 860. */
+export const AD_PANEL_WINDOW = { x: 62, y: 48, w: 1088, h: 734 };
+
+export function drawAdPanelPlate(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  fontFamily = 'Inter, Arial, sans-serif'
+) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(w / 1200, h / 860);
+  // Marco oscuro
+  ctx.fillStyle = '#1A1C17';
+  ctx.fillRect(0, 0, 1200, 860);
+  // Sombra interior y fondo blanco
+  ctx.fillStyle = '#0D0E0B';
+  ctx.fillRect(58, 44, 1096, 742);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(AD_PANEL_WINDOW.x, AD_PANEL_WINDOW.y, AD_PANEL_WINDOW.w, AD_PANEL_WINDOW.h);
+  // Marca "promedios" abajo a la derecha
+  ctx.fillStyle = '#E8E8E2';
+  ctx.beginPath();
+  ctx.arc(1018, 822, 11, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#1A1C17';
+  ctx.beginPath();
+  ctx.arc(1018, 822, 5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#E8E8E2';
+  ctx.font = `600 22px ${fontFamily}`;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('promedios', 1036, 823);
   ctx.restore();
 }
 
@@ -2163,6 +2215,11 @@ export function drawMetrovalenciaCarteleriaToCanvas(
 
   if (signType === 'train-capacity') {
     drawTrainCapacityPlate(ctx, padX, padY, plaqueW, plaqueH, '144', '606', fontFamily);
+    ctx.restore();
+    return { logicalWidth: width, logicalHeight: height };
+  }
+  if (signType === 'ad-panel') {
+    drawAdPanelPlate(ctx, padX, padY, plaqueW, plaqueH, fontFamily);
     ctx.restore();
     return { logicalWidth: width, logicalHeight: height };
   }
