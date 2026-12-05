@@ -18,6 +18,7 @@ import {
   Eye,
   Film,
   FolderArchive,
+  Gamepad2,
   Maximize2,
   Minimize2,
   Pause,
@@ -114,6 +115,7 @@ import {
   ValenciaTrainRow,
 } from './components/MetrovalenciaCanvas';
 import {
+  drawMetrovalenciaCocheToCanvas,
   exportMetrovalenciaCocheToMp4,
   exportMetrovalenciaCocheToPngBlob,
   getMetrovalenciaCocheCycleDurationSec,
@@ -173,6 +175,15 @@ import {
 } from './components/RenfeStationSignCanvas';
 import { PlantillasGaleria } from './components/PlantillasGaleria';
 import { CercaniasVideo } from './components/CercaniasVideo';
+import JSZip from 'jszip';
+import {
+  buildRobloxPanelRbxmx,
+  gridToCells,
+  hexToRgb,
+  RobloxFrameInput,
+  sampleCanvasCells,
+  sampleFrames,
+} from './utils/robloxExport';
 
 type BoardSystem =
   | 'valencia'
@@ -3597,6 +3608,141 @@ export default function App() {
     }
   };
 
+  const [robloxBusy, setRobloxBusy] = useState(false);
+
+  /** Genera un .rbxmx (o un ZIP de ellos en modo Varios) para Roblox Studio. */
+  const handleDownloadRoblox = async () => {
+    if (robloxBusy) return;
+    setActionError(null);
+    setRobloxBusy(true);
+    // Deja que React pinte el estado "Generando…" antes del trabajo pesado
+    await new Promise((r) => setTimeout(r, 30));
+    try {
+      const lit = hexToRgb(theme.litEdge);
+      const unlit = hexToRgb(theme.unlitCore);
+      const xmlBlob = (xml: string) => new Blob([xml], { type: 'application/xml' });
+      const fromGrids = (
+        name: string,
+        duration: number,
+        gridAt: (t: number) => boolean[][],
+        soporte = true
+      ) => {
+        const cols = Math.max(1, ...gridAt(0).map((r) => r.length));
+        const rows = gridAt(0).length;
+        const frames = sampleFrames(duration, 30, (t) => gridToCells(gridAt(t), lit, unlit, cols).cells);
+        return buildRobloxPanelRbxmx({ name, cols, rows, frames, background: [5, 5, 6], soporte });
+      };
+
+      if (isValenciaCoche) {
+        const canvas = document.createElement('canvas');
+        const cfg = valenciaCocheConfig;
+        const dur = cfg.animateScroll ? getMetrovalenciaCocheCycleDurationSec(cfg) : 0;
+        const frames: RobloxFrameInput[] = sampleFrames(dur, 30, (t) => {
+          drawMetrovalenciaCocheToCanvas(canvas, cfg, t, 1);
+          return sampleCanvasCells(canvas, { cols: 156, rows: 15, padX: 12, padY: 12, step: 6 });
+        });
+        const xml = buildRobloxPanelRbxmx({
+          name: 'TeleindicadorCocheMetrovalencia',
+          cols: 156,
+          rows: 15,
+          frames,
+          background: [5, 5, 6],
+          studsPerLed: 0.08,
+          soporte: false,
+        });
+        triggerDownload(xmlBlob(xml), `coche-${makeSlug(`${cfg.lineNumber}-${cfg.destination}`)}.rbxmx`);
+        return;
+      }
+
+      if (mode === 'batch') {
+        const zip = new JSZip();
+        const valid = batchItems.filter((it) => it.text.trim().length > 0);
+        valid.forEach((it, k) => {
+          const arrows: ArrowPlacement =
+            it.arrowOverride === 'both' ? 'both' : it.arrowOverride === 'none' ? 'none' : globalArrowPlacement;
+          const parpadea = blinkArrows && arrows !== 'none';
+          const xml = fromGrids(`Teleindicador ${it.text.trim()}`, parpadea ? 1 : 0, (t) =>
+            buildLedMatrix({
+              text: it.text,
+              uppercase,
+              arrowPlacement: arrows,
+              arrowDirection,
+              minColumns,
+              autoExpand,
+              blinkArrowsOff: parpadea && Math.floor(t / 0.5) % 2 === 1,
+            }).grid,
+            false
+          );
+          zip.file(`${String(k + 1).padStart(2, '0')}-${makeSlug(it.text)}.rbxmx`, xml);
+        });
+        triggerDownload(await zip.generateAsync({ type: 'blob' }), 'indicadores-roblox.zip');
+        return;
+      }
+
+      if (mode === 'video') {
+        const xml = fromGrids('TeleindicadorSecuencia', videoTimeline.totalDurationSec, (t) => {
+          const ev = evaluateSequenceAtTime(videoTimeline.segments, videoTimeline.totalDurationSec, t);
+          const seg = ev.segment;
+          if (!seg) {
+            return buildLedMatrix({
+              text: '',
+              uppercase,
+              arrowPlacement: 'none',
+              arrowDirection,
+              minColumns: videoCols,
+              autoExpand: false,
+            }).grid;
+          }
+          return composeLedLayersMatrix({
+            layers: sceneToRenderLayers(seg.scene, ev.localElapsedSec),
+            uppercase,
+            arrowPlacement: seg.scene.isPause ? 'none' : seg.scene.arrowPlacement,
+            arrowDirection,
+            minColumns: videoCols,
+            autoExpand: false,
+            elapsedSec: ev.localElapsedSec,
+            blinkArrowsOff: ev.blinkOff,
+          }).grid;
+        });
+        triggerDownload(xmlBlob(xml), 'secuencia.rbxmx');
+        return;
+      }
+
+      // Cartel sencillo
+      const parpadea = blinkArrows && globalArrowPlacement !== 'none';
+      const animado = simpleItems.some(
+        (it) => it.motion !== 'static' || it.animateToPos || it.kind !== 'text'
+      );
+      const dur = animado ? simpleCycleDurationSec : parpadea ? 1 : 0;
+      const xml = fromGrids(`Teleindicador ${simpleItems.map((it) => it.text).join(' ').trim()}`, dur, (t) =>
+        composeLedLayersMatrix({
+          layers: simpleItems.map((it) => ({
+            text: resolveSceneItemText(it, t),
+            align: it.align,
+            offsetCols: it.offsetCols,
+            motion: it.motion,
+            speedColsPerSec: it.speedColsPerSec,
+            animateToPos: it.animateToPos,
+            animFrom: it.animFrom,
+          })),
+          uppercase,
+          arrowPlacement: globalArrowPlacement,
+          arrowDirection,
+          minColumns,
+          autoExpand,
+          elapsedSec: t,
+          blinkArrowsOff: parpadea && Math.floor(t / 0.5) % 2 === 1,
+        }).grid
+      );
+      triggerDownload(xmlBlob(xml), `${currentTitleSlug}.rbxmx`);
+    } catch (err) {
+      console.error(err);
+      setActionError('Error al generar el archivo de Roblox Studio.');
+    } finally {
+      setRobloxBusy(false);
+    }
+  };
+
   // Simple mode item handlers
   const handleAddSimpleItem = () => {
     const nextItem: SceneItem = {
@@ -4197,6 +4343,24 @@ export default function App() {
               </button>
             )}
             </div>
+            {(system === 'led' || isValenciaCoche) && (
+              <button
+                type="button"
+                onClick={handleDownloadRoblox}
+                disabled={robloxBusy || (mode === 'batch' && !isValenciaCoche && validBatchCount === 0)}
+                title="Descarga un modelo .rbxmx: arrástralo a Roblox Studio"
+                className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-lg bg-[#E2231A] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#c41d15] disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600"
+              >
+                <Gamepad2 className="h-4 w-4" aria-hidden="true" />
+                <span>
+                  {robloxBusy
+                    ? 'Generando…'
+                    : mode === 'batch' && !isValenciaCoche
+                    ? 'Roblox (ZIP)'
+                    : 'Roblox Studio'}
+                </span>
+              </button>
+            )}
           </div>
         </div>
       </header>
